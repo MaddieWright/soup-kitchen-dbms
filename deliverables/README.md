@@ -1,0 +1,1 @@
+This folder contains deliverables for milestone 1 and 2, as instructed in the milestone 3 description. 
