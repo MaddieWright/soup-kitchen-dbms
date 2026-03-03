@@ -140,3 +140,187 @@ CREATE TABLE UsedFor (
     REFERENCES MealService(LocationAddress, ServiceDate, ServiceTime) ON DELETE CASCADE,
   CONSTRAINT fk_uf_item FOREIGN KEY (ItemID) REFERENCES FoodItem(ItemID)
 );
+
+
+-- so output isnt ugly and unreadable 
+SET DEFINE OFF;
+-- Volunteer (5)
+
+INSERT INTO Volunteer (VolunteerID, FullName, Phone, DateJoined) VALUES
+('v001', 'Amina Patel', '780-555-0101', DATE '2024-01-10');
+INSERT INTO Volunteer VALUES ('v002', 'Noah Kim', '780-555-0102', DATE '2024-02-15');
+INSERT INTO Volunteer VALUES ('v003', 'Sofia Garcia', '780-555-0103', DATE '2024-03-20');
+INSERT INTO Volunteer VALUES ('v004', 'Liam O''Brien', '780-555-0104', DATE '2024-04-05');
+INSERT INTO Volunteer VALUES ('v005', 'Maya Chen', '780-555-0105', DATE '2024-05-12');
+
+-- RoleAccess (5)
+INSERT INTO RoleAccess (Role, AccessLvl) VALUES ('Manager', 3);
+INSERT INTO RoleAccess (Role, AccessLvl) VALUES ('Coordinator', 2);
+INSERT INTO RoleAccess (Role, AccessLvl) VALUES ('Cook', 1);
+INSERT INTO RoleAccess (Role, AccessLvl) VALUES ('Server', 1);
+INSERT INTO RoleAccess (Role, AccessLvl) VALUES ('Inventory', 2);
+
+-- StaffMember (5)
+INSERT INTO StaffMember (VolunteerID, Role, Salary) VALUES ('v001', 'Manager', 55000);
+INSERT INTO StaffMember (VolunteerID, Role, Salary) VALUES ('v002', 'Coordinator', 42000);
+INSERT INTO StaffMember (VolunteerID, Role, Salary) VALUES ('v003', 'Cook', 38000);
+INSERT INTO StaffMember (VolunteerID, Role, Salary) VALUES ('v004', 'Server', 36000);
+INSERT INTO StaffMember (VolunteerID, Role, Salary) VALUES ('v005', 'Inventory', 40000);
+
+-- LocationType (5)
+INSERT INTO LocationType (Type, Capacity) VALUES ('Kitchen', 60);
+INSERT INTO LocationType (Type, Capacity) VALUES ('DiningHall', 120);
+INSERT INTO LocationType (Type, Capacity) VALUES ('MobileUnit', 40);
+INSERT INTO LocationType (Type, Capacity) VALUES ('Warehouse', 25);
+INSERT INTO LocationType (Type, Capacity) VALUES ('CommunityCenter', 90);
+
+-- Location (5)
+INSERT INTO Location (Address, Name, Type) VALUES
+('101 Hope St', 'Hope Kitchen', 'Kitchen');
+INSERT INTO Location VALUES ('202 Care Ave', 'Downtown Dining', 'DiningHall');
+INSERT INTO Location VALUES ('303 Unity Rd', 'Mobile Van 1', 'MobileUnit');
+INSERT INTO Location VALUES ('404 Supply Blvd', 'Main Warehouse', 'Warehouse');
+INSERT INTO Location VALUES ('505 Peace Ln', 'Northside Community Center', 'CommunityCenter');
+
+-- Shift (5)
+INSERT INTO Shift
+(ShiftID, StartDate, StartTime, EndTime, ShiftType, LocationAddress, ManagerID)
+VALUES
+(1, DATE '2026-03-01',
+ TIMESTAMP '2026-03-01 08:00:00', TIMESTAMP '2026-03-01 12:00:00',
+ 'Breakfast Prep', '101 Hope St', 'v001');
+
+INSERT INTO Shift VALUES
+(2, DATE '2026-03-01',
+ TIMESTAMP '2026-03-01 11:00:00', TIMESTAMP '2026-03-01 15:00:00',
+ 'Lunch Service', '202 Care Ave', 'v001');
+
+INSERT INTO Shift VALUES
+(3, DATE '2026-03-02',
+ TIMESTAMP '2026-03-02 07:00:00', TIMESTAMP '2026-03-02 11:00:00',
+ 'Inventory & Prep', '404 Supply Blvd', 'v005');
+
+INSERT INTO Shift VALUES
+(4, DATE '2026-03-02',
+ TIMESTAMP '2026-03-02 16:00:00', TIMESTAMP '2026-03-02 20:00:00',
+ 'Dinner Service', '505 Peace Ln', 'v002');
+
+INSERT INTO Shift VALUES
+(5, DATE '2026-03-03',
+ TIMESTAMP '2026-03-03 09:00:00', TIMESTAMP '2026-03-03 13:00:00',
+ 'Mobile Outreach', '303 Unity Rd', 'v002');
+
+-- MealService (5)
+INSERT INTO MealService
+(LocationAddress, ServiceDate, ServiceTime, ServiceType, MealType, Servings)
+VALUES
+('202 Care Ave', DATE '2026-03-01', TIMESTAMP '2026-03-01 12:00:00',
+ 'Dine-in', 'Lunch', 85);
+
+INSERT INTO MealService VALUES
+('505 Peace Ln', DATE '2026-03-02', TIMESTAMP '2026-03-02 18:00:00',
+ 'Dine-in', 'Dinner', 70);
+
+INSERT INTO MealService VALUES
+('101 Hope St', DATE '2026-03-01', TIMESTAMP '2026-03-01 09:00:00',
+ 'Prep', 'Breakfast', 50);
+
+INSERT INTO MealService VALUES
+('303 Unity Rd', DATE '2026-03-03', TIMESTAMP '2026-03-03 11:30:00',
+ 'Mobile', 'Lunch', 35);
+
+INSERT INTO MealService VALUES
+('202 Care Ave', DATE '2026-03-03', TIMESTAMP '2026-03-03 18:00:00',
+ 'Dine-in', 'Dinner', 95);
+
+-- Attendee (5)
+INSERT INTO Attendee (AttendeeID, FullName, Phone, DOB) VALUES
+(1001, 'Jordan Smith', '780-555-0201', DATE '1990-06-14');
+INSERT INTO Attendee VALUES (1002, 'Riley Nguyen', '780-555-0202', DATE '1985-11-02');
+INSERT INTO Attendee VALUES (1003, 'Casey Johnson', '780-555-0203', DATE '2001-01-23');
+INSERT INTO Attendee VALUES (1004, 'Taylor Brown', '780-555-0204', DATE '1978-09-09');
+INSERT INTO Attendee VALUES (1005, 'Morgan Lee', '780-555-0205', DATE '1995-03-30');
+
+-- Donor (5)
+INSERT INTO Donor (DonorID, FullName, Phone, DOB) VALUES
+(2001, 'Evergreen Grocers', '780-555-0301', DATE '1980-01-01');
+INSERT INTO Donor VALUES (2002, 'Sunrise Bakery', '780-555-0302', DATE '1992-05-12');
+INSERT INTO Donor VALUES (2003, 'Harper Williams', '780-555-0303', DATE '1988-08-08');
+INSERT INTO Donor VALUES (2004, 'Community Fund', '780-555-0304', DATE '1975-03-15');
+INSERT INTO Donor VALUES (2005, 'Oasis Farms', '780-555-0305', DATE '1999-12-25');
+
+-- Donation (5)
+INSERT INTO Donation
+(ReceiptNum, TypeD, DateD, Value, DonorID, LocationAddress)
+VALUES
+('R-10001', 'Food', DATE '2026-02-25', 250.00, 2001, '404 Supply Blvd');
+
+INSERT INTO Donation VALUES
+('R-10002', 'Food', DATE '2026-02-27', 180.00, 2002, '101 Hope St');
+
+INSERT INTO Donation VALUES
+('R-10003', 'Cash', DATE '2026-03-01', 500.00, 2004, '202 Care Ave');
+
+INSERT INTO Donation VALUES
+('R-10004', 'Food', DATE '2026-03-02', 320.00, 2005, '404 Supply Blvd');
+
+INSERT INTO Donation VALUES
+('R-10005', 'Cash', DATE '2026-03-03', 150.00, 2003, '505 Peace Ln');
+
+-- FoodItem (5)
+INSERT INTO FoodItem (ItemID, FoodType, ExpirationDate, Amount) VALUES
+(3001, 'Rice (kg)', DATE '2026-12-31', 25.0);
+INSERT INTO FoodItem VALUES (3002, 'Beans (kg)', DATE '2026-10-15', 18.0);
+INSERT INTO FoodItem VALUES (3003, 'Chicken (kg)', DATE '2026-03-10', 12.5);
+INSERT INTO FoodItem VALUES (3004, 'Carrots (kg)', DATE '2026-03-12', 10.0);
+INSERT INTO FoodItem VALUES (3005, 'Bread (loaves)', DATE '2026-03-06', 40.0);
+
+-- Works (5)
+INSERT INTO Works (VolunteerID, ShiftID, StartDate) VALUES ('v001', 1, DATE '2026-03-01');
+INSERT INTO Works (VolunteerID, ShiftID, StartDate) VALUES ('v003', 1, DATE '2026-03-01');
+INSERT INTO Works (VolunteerID, ShiftID, StartDate) VALUES ('v004', 2, DATE '2026-03-01');
+INSERT INTO Works (VolunteerID, ShiftID, StartDate) VALUES ('v005', 3, DATE '2026-03-02');
+INSERT INTO Works (VolunteerID, ShiftID, StartDate) VALUES ('v002', 4, DATE '2026-03-02');
+
+-- Attended (5)
+INSERT INTO Attended
+(AttendeeID, LocationAddress, ServiceDate, ServiceTime)
+VALUES
+(1001, '202 Care Ave', DATE '2026-03-01', TIMESTAMP '2026-03-01 12:00:00');
+
+INSERT INTO Attended VALUES
+(1002, '202 Care Ave', DATE '2026-03-01', TIMESTAMP '2026-03-01 12:00:00');
+
+INSERT INTO Attended VALUES
+(1003, '505 Peace Ln', DATE '2026-03-02', TIMESTAMP '2026-03-02 18:00:00');
+
+INSERT INTO Attended VALUES
+(1004, '303 Unity Rd', DATE '2026-03-03', TIMESTAMP '2026-03-03 11:30:00');
+
+INSERT INTO Attended VALUES
+(1005, '202 Care Ave', DATE '2026-03-03', TIMESTAMP '2026-03-03 18:00:00');
+
+-- Includes (5)
+INSERT INTO Includes (ReceiptNum, ItemID) VALUES ('R-10001', 3001);
+INSERT INTO Includes (ReceiptNum, ItemID) VALUES ('R-10001', 3002);
+INSERT INTO Includes (ReceiptNum, ItemID) VALUES ('R-10002', 3005);
+INSERT INTO Includes (ReceiptNum, ItemID) VALUES ('R-10004', 3003);
+INSERT INTO Includes (ReceiptNum, ItemID) VALUES ('R-10004', 3004);
+
+-- UsedFor (5)
+INSERT INTO UsedFor (LocationAddress, ServiceDate, ServiceTime, ItemID)
+VALUES ('202 Care Ave', DATE '2026-03-01', TIMESTAMP '2026-03-01 12:00:00', 3001);
+
+INSERT INTO UsedFor VALUES
+('202 Care Ave', DATE '2026-03-01', TIMESTAMP '2026-03-01 12:00:00', 3002);
+
+INSERT INTO UsedFor VALUES
+('505 Peace Ln', DATE '2026-03-02', TIMESTAMP '2026-03-02 18:00:00', 3003);
+
+INSERT INTO UsedFor VALUES
+('303 Unity Rd', DATE '2026-03-03', TIMESTAMP '2026-03-03 11:30:00', 3004);
+
+INSERT INTO UsedFor VALUES
+('202 Care Ave', DATE '2026-03-03', TIMESTAMP '2026-03-03 18:00:00', 3005);
+
+COMMIT;
