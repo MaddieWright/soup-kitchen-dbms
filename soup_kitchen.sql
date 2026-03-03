@@ -1,203 +1,187 @@
--- Tables for entities 
-
--- Create Table for Volunteer 
+-- Tables for Entities/Attributes 
+-- Volunteer
 CREATE TABLE Volunteer (
-  VolunteerID  VARCHAR(254) PRIMARY KEY,
-  FullName     VARCHAR(100) NOT NULL,
-  Phone        VARCHAR(20),  
+  VolunteerID  VARCHAR2(254) PRIMARY KEY,
+  FullName     VARCHAR2(100) NOT NULL,
+  Phone        VARCHAR2(20),
   DateJoined   DATE
 );
 
--- Create Table for StaffMember (ISA relationship with Volunteer, e.g StaffMember ISA Volunteer) 
-CREATE TABLE StaffMember (
-  VolunteerID VARCHAR(254) PRIMARY KEY,
-  Role        VARCHAR(50) NOT NULL,
-  Salary      DECIMAL(10,2) CHECK (Salary >= 0),
-
-  FOREIGN KEY (VolunteerID) REFERENCES Volunteer(VolunteerID)
-    ON DELETE CASCADE
-    ON UPDATE CASCADE,
-    
-  FOREIGN KEY (Role) REFERENCES RoleAccess(Role)
-    ON DELETE NO ACTION
-    ON UPDATE CASCADE
-);
-
 CREATE TABLE RoleAccess (
-  Role      VARCHAR(50) PRIMARY KEY,
-  AccessLvl INT NOT NULL CHECK (AccessLvl >= 0)
+  Role      VARCHAR2(50) PRIMARY KEY,
+  AccessLvl NUMBER(10) NOT NULL CHECK (AccessLvl >= 0)
 );
 
+-- StaffMember
+CREATE TABLE StaffMember (
+  VolunteerID VARCHAR2(254) PRIMARY KEY,
+  Role        VARCHAR2(50) NOT NULL,
+  Salary      NUMBER(10,2) CHECK (Salary >= 0),
+
+  CONSTRAINT fk_staff_vol
+    FOREIGN KEY (VolunteerID) REFERENCES Volunteer(VolunteerID)
+    ON DELETE CASCADE,
+
+  CONSTRAINT fk_staff_role
+    FOREIGN KEY (Role) REFERENCES RoleAccess(Role)
+);
 
 CREATE TABLE LocationType (
-  Type     VARCHAR(50) PRIMARY KEY,
-  Capacity INT NOT NULL CHECK (Capacity >= 0)
+  Type     VARCHAR2(50) PRIMARY KEY,
+  Capacity NUMBER(10) NOT NULL CHECK (Capacity >= 0)
 );
-
 
 CREATE TABLE Location (
-  Address VARCHAR(200) PRIMARY KEY,
-  Name    VARCHAR(200) NOT NULL,
-  Type    VARCHAR(50),
+  Address VARCHAR2(200) PRIMARY KEY,
+  Name    VARCHAR2(200) NOT NULL,
+  Type    VARCHAR2(50),
 
-  FOREIGN KEY (Type) REFERENCES LocationType(Type)
-    ON DELETE NO ACTION
-    ON UPDATE CASCADE
+  CONSTRAINT fk_loc_type
+    FOREIGN KEY (Type) REFERENCES LocationType(Type)
 );
-
 
 CREATE TABLE Shift (
-  ShiftID   INT NOT NULL,
+  ShiftID   NUMBER(10) NOT NULL,
   StartDate DATE NOT NULL,
 
-  StartTime TIME NOT NULL,
-  EndTime   TIME NOT NULL,
-  ShiftType VARCHAR(30),
+  StartTime TIMESTAMP NOT NULL,
+  EndTime   TIMESTAMP NOT NULL,
+  ShiftType VARCHAR2(30),
 
-  LocationAddress VARCHAR(200) NOT NULL,
-  ManagerID    VARCHAR(254) NOT NULL,
+  LocationAddress VARCHAR2(200) NOT NULL,
+  ManagerID       VARCHAR2(254) NOT NULL,
 
-  PRIMARY KEY (ShiftID, StartDate),
+  CONSTRAINT pk_shift PRIMARY KEY (ShiftID, StartDate),
 
-  FOREIGN KEY (LocationAddress) REFERENCES Location(Address)
-    ON DELETE NO ACTION
-    ON UPDATE CASCADE,
+  CONSTRAINT fk_shift_location
+    FOREIGN KEY (LocationAddress) REFERENCES Location(Address),
 
-  FOREIGN KEY (ManagerID) REFERENCES StaffMember(VolunteerID)
-    ON DELETE NO ACTION
-    ON UPDATE CASCADE,
+  CONSTRAINT fk_shift_manager
+    FOREIGN KEY (ManagerID) REFERENCES StaffMember(VolunteerID),
 
-  CHECK (EndTime > StartTime)
+  CONSTRAINT ck_shift_time CHECK (EndTime > StartTime)
 );
 
-
 CREATE TABLE MealService (
-  LocationAddress VARCHAR(200) NOT NULL,
+  LocationAddress VARCHAR2(200) NOT NULL,
   ServiceDate     DATE NOT NULL,
-  ServiceTime     TIME NOT NULL,
+  ServiceTime     TIMESTAMP NOT NULL,
 
-  ServiceType VARCHAR(30),
-  MealType    VARCHAR(30),
-  Servings    INT CHECK (Servings >= 0),
+  ServiceType VARCHAR2(30),
+  MealType    VARCHAR2(30),
+  Servings    NUMBER(10) CHECK (Servings >= 0),
 
-  PRIMARY KEY (LocationAddress, ServiceDate, ServiceTime),
+  CONSTRAINT pk_mealservice PRIMARY KEY (LocationAddress, ServiceDate, ServiceTime),
 
-  FOREIGN KEY (LocationAddress) REFERENCES Location(Address)
+  CONSTRAINT fk_ms_location
+    FOREIGN KEY (LocationAddress) REFERENCES Location(Address)
     ON DELETE CASCADE
-    ON UPDATE CASCADE
 );
 
 CREATE TABLE Attendee (
-  AttendeeID INT PRIMARY KEY,
-  FullName   VARCHAR(100) NOT NULL,
-  Phone      VARCHAR(20),
+  AttendeeID NUMBER(10) PRIMARY KEY,
+  FullName   VARCHAR2(100) NOT NULL,
+  Phone      VARCHAR2(20),
   DOB        DATE
 );
 
-
 CREATE TABLE Donor (
-  DonorID   INT PRIMARY KEY,
-  FullName  VARCHAR(100) NOT NULL,
-  Phone     VARCHAR(20),
-  DOB      DATE
+  DonorID   NUMBER(10) PRIMARY KEY,
+  FullName  VARCHAR2(100) NOT NULL,
+  Phone     VARCHAR2(20),
+  DOB       DATE
 );
 
-
 CREATE TABLE Donation (
-  ReceiptNum VARCHAR(30) PRIMARY KEY,
+  ReceiptNum VARCHAR2(30) PRIMARY KEY,
 
-  Type  VARCHAR(30) NOT NULL,
-  Date  DATE NOT NULL,
-  Value DECIMAL(10,2) CHECK (Value >= 0),
+  Type  VARCHAR2(30) NOT NULL,
+  DateD DATE NOT NULL,
+  Value NUMBER(10,2) CHECK (Value >= 0),
 
-  DonorID         INT NOT NULL,
-  LocationAddress VARCHAR(200) NOT NULL,
+  DonorID         NUMBER(10) NOT NULL,
+  LocationAddress VARCHAR2(200) NOT NULL,
 
-  FOREIGN KEY (DonorID) REFERENCES Donor(DonorID)
-    ON DELETE NO ACTION
-    ON UPDATE CASCADE,
+  CONSTRAINT fk_don_donor
+    FOREIGN KEY (DonorID) REFERENCES Donor(DonorID),
 
-  FOREIGN KEY (LocationAddress) REFERENCES Location(Address)
-    ON DELETE NO ACTION
-    ON UPDATE CASCADE
+  CONSTRAINT fk_don_location
+    FOREIGN KEY (LocationAddress) REFERENCES Location(Address)
 );
 
 CREATE TABLE FoodItem (
-  ItemID         INT PRIMARY KEY,
-  FoodType       VARCHAR(50) NOT NULL,
+  ItemID         NUMBER(10) PRIMARY KEY,
+  FoodType       VARCHAR2(50) NOT NULL,
   ExpirationDate DATE,
-  Amount         DECIMAL(10,2) NOT NULL CHECK (Amount >= 0)
+  Amount         NUMBER(10,2) NOT NULL CHECK (Amount >= 0)
 );
 
--- Tables for relationships 
-
--- Works (between Volunteer and Shifts) 
+-- Tables for Relationships 
+-- Works (between Volunteers and Shifts)
 CREATE TABLE Works (
-  VolunteerID     VARCHAR(254) NOT NULL,
-  ShiftID         INT NOT NULL,
-  StartDate       DATE NOT NULL,
+  VolunteerID VARCHAR2(254) NOT NULL,
+  ShiftID     NUMBER(10) NOT NULL,
+  StartDate   DATE NOT NULL,
 
-  PRIMARY KEY (VolunteerID, ShiftID, StartDate),
+  CONSTRAINT pk_works PRIMARY KEY (VolunteerID, ShiftID, StartDate),
 
-  FOREIGN KEY (VolunteerID) REFERENCES Volunteer(VolunteerID)
+  CONSTRAINT fk_works_vol
+    FOREIGN KEY (VolunteerID) REFERENCES Volunteer(VolunteerID)
+    ON DELETE CASCADE,
+
+  CONSTRAINT fk_works_shift
+    FOREIGN KEY (ShiftID, StartDate) REFERENCES Shift(ShiftID, StartDate)
     ON DELETE CASCADE
-    ON UPDATE CASCADE,
-  FOREIGN KEY (ShiftID, StartDate) REFERENCES Shifts(ShiftID, StartDate)
-    ON DELETE CASCADE
-    ON UPDATE CASCADE
 );
 
--- Attended (between Attendee and MealService) 
+-- Attended (between Attendee and MealService)
 CREATE TABLE Attended (
-  AttendeeID      INT NOT NULL,
-  LocationAddress VARCHAR(200) NOT NULL,
+  AttendeeID      NUMBER(10) NOT NULL,
+  LocationAddress VARCHAR2(200) NOT NULL,
   ServiceDate     DATE NOT NULL,
-  ServiceTime     TIME NOT NULL,
+  ServiceTime     TIMESTAMP NOT NULL,
 
-  PRIMARY KEY (AttendeeID, LocationAddress, ServiceDate, ServiceTime),
+  CONSTRAINT pk_attended PRIMARY KEY (AttendeeID, LocationAddress, ServiceDate, ServiceTime),
 
-  FOREIGN KEY (AttendeeID) REFERENCES Attendee(AttendeeID)
-    ON DELETE CASCADE
-    ON UPDATE CASCADE,
+  CONSTRAINT fk_att_attendee
+    FOREIGN KEY (AttendeeID) REFERENCES Attendee(AttendeeID)
+    ON DELETE CASCADE,
 
-  FOREIGN KEY (LocationAddress, ServiceDate, ServiceTime)
+  CONSTRAINT fk_att_mealservice
+    FOREIGN KEY (LocationAddress, ServiceDate, ServiceTime)
     REFERENCES MealService(LocationAddress, ServiceDate, ServiceTime)
     ON DELETE CASCADE
-    ON UPDATE CASCADE
 );
 
 -- Includes (between Donation and FoodItem)
 CREATE TABLE Includes (
-  ReceiptNum VARCHAR(30) NOT NULL,
-  ItemID     INT NOT NULL,
+  ReceiptNum VARCHAR2(30) NOT NULL,
+  ItemID     NUMBER(10) NOT NULL,
 
-  PRIMARY KEY (ReceiptNum, ItemID),
+  CONSTRAINT pk_includes PRIMARY KEY (ReceiptNum, ItemID),
 
-  FOREIGN KEY (ReceiptNum) REFERENCES Donation(ReceiptNum)
-    ON DELETE CASCADE
-    ON UPDATE CASCADE,
+  CONSTRAINT fk_inc_donation
+    FOREIGN KEY (ReceiptNum) REFERENCES Donation(ReceiptNum)
+    ON DELETE CASCADE,
 
-  FOREIGN KEY (ItemID) REFERENCES FoodItem(ItemID)
-    ON DELETE NO ACTION
-    ON UPDATE CASCADE
+  CONSTRAINT fk_inc_item
+    FOREIGN KEY (ItemID) REFERENCES FoodItem(ItemID)
 );
 
--- UsedFor (between MealService and FoodItem) 
+-- UsedFor (between Mealservice and FoodItem)
 CREATE TABLE UsedFor (
-  LocationAddress VARCHAR(200) NOT NULL,
+  LocationAddress VARCHAR2(200) NOT NULL,
   ServiceDate     DATE NOT NULL,
-  ServiceTime     TIME NOT NULL,
-  ItemID          INT NOT NULL,
+  ServiceTime     TIMESTAMP NOT NULL,
+  ItemID          NUMBER(10) NOT NULL,
 
-  PRIMARY KEY (LocationAddress, ServiceDate, ServiceTime, ItemID),
+  CONSTRAINT pk_usedfor PRIMARY KEY (LocationAddress, ServiceDate, ServiceTime, ItemID),
 
-  FOREIGN KEY (LocationAddress, ServiceDate, ServiceTime)
+  CONSTRAINT fk_uf_mealservice
+    FOREIGN KEY (LocationAddress, ServiceDate, ServiceTime)
     REFERENCES MealService(LocationAddress, ServiceDate, ServiceTime)
-    ON DELETE CASCADE
-    ON UPDATE CASCADE,
+    ON DELETE CASCADE,
 
-  FOREIGN KEY (ItemID) REFERENCES FoodItem(ItemID)
-    ON DELETE NO ACTION
-    ON UPDATE CASCADE
+  CONSTRAINT fk_uf_item
+    FOREIGN KEY (ItemID) REFERENCES FoodItem(ItemID)
 );
-
