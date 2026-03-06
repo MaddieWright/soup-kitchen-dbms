@@ -142,6 +142,7 @@ CREATE TABLE UsedFor (
 );
 
 
+-- Insert 5 for each table 
 -- so output isnt ugly and unreadable 
 SET DEFINE OFF;
 -- Volunteer (5)
