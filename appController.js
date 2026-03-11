@@ -9,9 +9,9 @@ const router = express.Router();
 router.get('/check-db-connection', async (req, res) => {
     const isConnect = await appService.testOracleConnection();
     if (isConnect) {
-        res.send('connected');
+        res.json({ success: true, message: 'connected' });
     } else {
-        res.send('unable to connect');
+        res.status(500).json({ success: false, message: 'unable to connect' });
     }
 });
 
