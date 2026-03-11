@@ -1,3 +1,5 @@
+// database logic layer, which talks directly to oracle. 
+// tests DB connection, etc. 
 const oracledb = require('oracledb');
 const loadEnvFile = require('./utils/envUtil');
 

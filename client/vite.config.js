@@ -6,6 +6,7 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': {
+        // you may have to change this depending on what port remote.sh returned!!  
         target: 'http://localhost:49241',
         changeOrigin: true,
       },

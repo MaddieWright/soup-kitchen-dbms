@@ -1,3 +1,5 @@
+// defines backend API routes, receives HTTP requests from the frontend and calls functions in appService.js 
+
 const express = require('express');
 const appService = require('./appService');
 

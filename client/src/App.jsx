@@ -1,248 +1,401 @@
+// main page for app 
 import { useEffect, useState } from 'react';
+import {
+  App as AntApp,
+  Badge,
+  Card,
+  Col,
+  Layout,
+  Row,
+  Space,
+  Tabs,
+  Tag,
+  Typography,
+} from 'antd';
+import {
+  BarChartOutlined,
+  DatabaseOutlined,
+  DeleteOutlined,
+  EditOutlined,
+  FilterOutlined,
+  PartitionOutlined,
+  PlusCircleOutlined,
+  TableOutlined,
+} from '@ant-design/icons';
+
+import PageSection from './components/PageSection';
+import Placeholder from './components/Placeholder';
+import QueryResultTable from './components/QueryResultTable';
+
+const { Header, Content } = Layout;
+const { Title, Text } = Typography;
 
 function App() {
   const [dbStatus, setDbStatus] = useState('Checking...');
-  const [rows, setRows] = useState([]);
-  const [resetMsg, setResetMsg] = useState('');
-  const [insertMsg, setInsertMsg] = useState('');
-  const [updateMsg, setUpdateMsg] = useState('');
-  const [countMsg, setCountMsg] = useState('');
-
-  const [insertId, setInsertId] = useState('');
-  const [insertName, setInsertName] = useState('');
-  const [oldName, setOldName] = useState('');
-  const [newName, setNewName] = useState('');
+  const [dbConnected, setDbConnected] = useState(false);
 
   async function checkDbConnection() {
     try {
       const response = await fetch('/api/check-db-connection');
       const data = await response.json();
+
       setDbStatus(data.message || 'connected');
+      setDbConnected(!!data.success);
     } catch (error) {
       setDbStatus('error');
-    }
-  }
-
-  async function fetchDemoTable() {
-    try {
-      const response = await fetch('/api/demotable');
-      const data = await response.json();
-      setRows(data.data || []);
-    } catch (error) {
-      console.error('Failed to fetch demotable:', error);
-      setRows([]);
-    }
-  }
-
-  async function handleReset() {
-    try {
-      const response = await fetch('/api/initiate-demotable', {
-        method: 'POST',
-      });
-
-      const data = await response.json();
-
-      if (data.success) {
-        setResetMsg('Table reset successfully.');
-        fetchDemoTable();
-      } else {
-        setResetMsg('Failed to reset table.');
-      }
-    } catch (error) {
-      setResetMsg('Failed to reset table.');
-    }
-  }
-
-  async function handleInsert(e) {
-    e.preventDefault();
-
-    try {
-      const response = await fetch('/api/insert-demotable', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id: Number(insertId),
-          name: insertName,
-        }),
-      });
-
-      const data = await response.json();
-
-      if (data.success) {
-        setInsertMsg('Row inserted successfully.');
-        setInsertId('');
-        setInsertName('');
-        fetchDemoTable();
-      } else {
-        setInsertMsg('Failed to insert row.');
-      }
-    } catch (error) {
-      setInsertMsg('Failed to insert row.');
-    }
-  }
-
-  async function handleUpdate(e) {
-    e.preventDefault();
-
-    try {
-      const response = await fetch('/api/update-name-demotable', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          oldName,
-          newName,
-        }),
-      });
-
-      const data = await response.json();
-
-      if (data.success) {
-        setUpdateMsg('Name updated successfully.');
-        setOldName('');
-        setNewName('');
-        fetchDemoTable();
-      } else {
-        setUpdateMsg('Failed to update name.');
-      }
-    } catch (error) {
-      setUpdateMsg('Failed to update name.');
-    }
-  }
-
-  async function handleCount() {
-    try {
-      const response = await fetch('/api/count-demotable');
-      const data = await response.json();
-
-      if (data.success) {
-        setCountMsg(`Count: ${data.count}`);
-      } else {
-        setCountMsg('Failed to count rows.');
-      }
-    } catch (error) {
-      setCountMsg('Failed to count rows.');
+      setDbConnected(false);
     }
   }
 
   useEffect(() => {
     checkDbConnection();
-    fetchDemoTable();
   }, []);
 
+  const demoColumns = [
+    {
+      title: 'Column A',
+      dataIndex: 'colA',
+      key: 'colA',
+    },
+    {
+      title: 'Column B',
+      dataIndex: 'colB',
+      key: 'colB',
+    },
+  ];
+
+  const tabLabelStyle = {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: 8,
+  };
+  
+  // all the items in the manage tab -> insert, update and delete. 
+  
+  // note that all the components follow the structure of being in a card and then have the placeholder in the card. 
+  // i think that when making the actual forms it will be good to follow the same structure to make things clean. 
+  // i also chose to group these kinda arbitrarily so feel free to change groupings if it makes more sense 
+  const manageTab = (
+    <Space orientation="vertical" size={20} style={{ width: '100%' }}>
+      <PageSection
+        title="Manage Records"
+        description="Create, edit, and remove records from the system."
+      >
+        <Row gutter={[16, 16]}>
+          <Col xs={24} lg={8}>
+            <Card
+              title={
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                  <PlusCircleOutlined />
+                  Insert
+                </span>
+              }
+              style={{ borderRadius: 14 }}
+              bodyStyle={{ padding: 20 }}
+            >
+              <Placeholder
+                title="Insert page placeholder"
+                description="Add form inputs, modal triggers, and a reusable results table here later."
+              />
+            </Card>
+          </Col>
+
+          <Col xs={24} lg={8}>
+            <Card
+              title={
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                  <EditOutlined />
+                  Update
+                </span>
+              }
+              style={{ borderRadius: 14 }}
+              bodyStyle={{ padding: 20 }}
+            >
+              <Placeholder
+                title="Update page placeholder"
+                description="This area can hold edit forms, selected-record details, and validation feedback."
+              />
+            </Card>
+          </Col>
+
+          <Col xs={24} lg={8}>
+            <Card
+              title={
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                  <DeleteOutlined />
+                  Delete
+                </span>
+              }
+              style={{ borderRadius: 14 }}
+              bodyStyle={{ padding: 20 }}
+            >
+              <Placeholder
+                title="Delete page placeholder"
+                description="Use this section for delete confirmation flows and affected-record summaries."
+              />
+            </Card>
+          </Col>
+        </Row>
+      </PageSection>
+    </Space>
+  );
+
+
+  // all the items in the browse and search tab -> selection, projection, and join. i grouped them this way so we'd only have 1 query results table between all the tabs 
+  const browseTab = (
+    <Space orientation="vertical" size={20} style={{ width: '100%' }}>
+      <PageSection
+        title="Browse & Search"
+        description="Display and filter records in simple, user-friendly views."
+      >
+        <Row gutter={[16, 16]}>
+          <Col xs={24} xl={8}>
+            <Card
+              title={
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                  <FilterOutlined />
+                  Selection
+                </span>
+              }
+              style={{ borderRadius: 14 }}
+              bodyStyle={{ padding: 20 }}
+            >
+              <Placeholder
+                title="Selection placeholder"
+                description="Filters and criteria controls will go here."
+              />
+            </Card>
+          </Col>
+
+          <Col xs={24} xl={8}>
+            <Card
+              title={
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                  <TableOutlined />
+                  Projection
+                </span>
+              }
+              style={{ borderRadius: 14 }}
+              bodyStyle={{ padding: 20 }}
+            >
+              <Placeholder
+                title="Projection placeholder"
+                description="Let users choose which columns to display."
+              />
+            </Card>
+          </Col>
+
+          <Col xs={24} xl={8}>
+            <Card
+              title={
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                  <PartitionOutlined />
+                  Join
+                </span>
+              }
+              style={{ borderRadius: 14 }}
+              bodyStyle={{ padding: 20 }}
+            >
+              <Placeholder
+                title="Join placeholder"
+                description="Joined multi-table views can be rendered here."
+              />
+            </Card>
+          </Col>
+        </Row>
+
+        <Card
+          title={
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+              <TableOutlined />
+              Query Results
+            </span>
+          }
+          style={{ borderRadius: 14, marginTop: 8 }}
+          bodyStyle={{ padding: 20 }}
+        >
+          <QueryResultTable
+            columns={demoColumns}
+            data={[]}
+            emptyMessage="Query results will appear here once a search or report is run."
+          />
+        </Card>
+      </PageSection>
+    </Space>
+  );
+
+  // all the items in the analytics tab -> group by, having, nested, and division. i put them here because they didn't really fit anywhere else. 
+  // now that i think of it maybe we need a query results table for this page too 
+  // TODO -> add query results table for advanced analytics? 
+  // or potentially just combine the browse tab and this one. i think a cute way to fit everything in would be a carousel: https://ant.design/components/carousel 
+  const analyticsTab = (
+    <Space orientation="vertical" size={20} style={{ width: '100%' }}>
+      <PageSection
+        title="Advanced Analytics"
+        description="More advanced query features for aggregation and relationship-based results."
+      >
+        <Row gutter={[16, 16]}>
+          <Col xs={24} sm={12} xl={6}>
+            <Card
+              title="Group By"
+              style={{ borderRadius: 14 }}
+              bodyStyle={{ padding: 20 }}
+            >
+              <Placeholder
+                title="Group By placeholder"
+                description="Summary reports grouped by category or role can go here."
+              />
+            </Card>
+          </Col>
+
+          <Col xs={24} sm={12} xl={6}>
+            <Card
+              title="Having"
+              style={{ borderRadius: 14 }}
+              bodyStyle={{ padding: 20 }}
+            >
+              <Placeholder
+                title="Having placeholder"
+                description="Use this for aggregate filters after grouping."
+              />
+            </Card>
+          </Col>
+
+          <Col xs={24} sm={12} xl={6}>
+            <Card
+              title="Nested"
+              style={{ borderRadius: 14 }}
+              bodyStyle={{ padding: 20 }}
+            >
+              <Placeholder
+                title="Nested query placeholder"
+                description="Subquery-based views and reports can be placed here."
+              />
+            </Card>
+          </Col>
+
+          <Col xs={24} sm={12} xl={6}>
+            <Card
+              title="Division"
+              style={{ borderRadius: 14 }}
+              bodyStyle={{ padding: 20 }}
+            >
+              <Placeholder
+                title="Division placeholder"
+                description="Use this for “all required conditions met” style queries."
+              />
+            </Card>
+          </Col>
+        </Row>
+      </PageSection>
+    </Space>
+  );
+
   return (
-    <div style={{ padding: '2rem', fontFamily: 'Arial, sans-serif' }}>
-      <h1>
-        Database Connection Status: <span>{dbStatus}</span>
-      </h1>
+    <AntApp>
+      {/* ALL THE HEADER STUFF  */}
+      <Layout style={{ minHeight: '100vh', background: '#f5f7fb' }}>
+        <Header
+          style={{
+            background: '#001529',
+            display: 'flex',
+            alignItems: 'center',
+            padding: '0 28px',
+            boxShadow: '0 2px 10px rgba(0,0,0,0.08)',
+          }}
+        >
+          <Space size={12} align="center">
+            <DatabaseOutlined style={{ color: '#fff', fontSize: 22 }} />
+            <Title level={3} style={{ color: '#fff', margin: 0 }}>
+              Soup Kitchen 
+            </Title>
+          </Space>
+        </Header>
 
-      <br />
-      <hr />
-      <br />
+        <Content style={{ padding: '28px 24px 40px', width: '100%' }}>
+          <Space orientation="vertical" size={20} style={{ width: '100%' }}>
+            <Card
+              style={{
+                borderRadius: 16,
+                boxShadow: '0 6px 18px rgba(0,0,0,0.04)',
+              }}
+              bodyStyle={{ padding: 20 }}
+            >
+              <Row gutter={[16, 16]} align="middle" justify="space-between">
+                <Col xs={24} md={16}>
+                  <Space orientation="vertical" size={4}>
+                    <Title level={4} style={{ margin: 0 }}>
+                      System Status
+                    </Title>
+                    <Text type="secondary">
+                      Live connection status for the soup kitchen backend service.
+                    </Text>
+                  </Space>
+                </Col>
 
-      <h2>Show Demotable</h2>
-      <table border="1" cellPadding="8">
-        <thead>
-          <tr>
-            <th>ID</th>
-            <th>Name</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.length > 0 ? (
-            rows.map((row, index) => (
-              <tr key={index}>
-                <td>{row.ID ?? row.id}</td>
-                <td>{row.NAME ?? row.name}</td>
-              </tr>
-            ))
-          ) : (
-            <tr>
-              <td colSpan="2">No data</td>
-            </tr>
-          )}
-        </tbody>
-      </table>
+                <Col xs={24} md="auto">
+                  <Space size={12} wrap>
+                    <Badge
+                      status={dbConnected ? 'success' : 'error'}
+                      text={dbConnected ? 'Connected' : 'Not connected'}
+                    />
+                    <Tag color={dbConnected ? 'green' : 'red'} style={{ marginInlineEnd: 0 }}>
+                      {dbStatus}
+                    </Tag>
+                  </Space>
+                </Col>
+              </Row>
+            </Card>
 
-      <br />
-      <hr />
-      <br />
-
-      <h2>Reset Demotable</h2>
-      <p>If this is the first time running the page, use reset.</p>
-      <button onClick={handleReset}>Reset</button>
-      <div>{resetMsg}</div>
-
-      <br />
-      <hr />
-      <br />
-
-      <h2>Insert Values into DemoTable</h2>
-      <form onSubmit={handleInsert}>
-        ID:{' '}
-        <input
-          type="number"
-          value={insertId}
-          onChange={(e) => setInsertId(e.target.value)}
-          placeholder="Enter ID"
-          required
-        />
-        <br />
-        <br />
-        Name:{' '}
-        <input
-          type="text"
-          value={insertName}
-          onChange={(e) => setInsertName(e.target.value)}
-          placeholder="Enter Name"
-          maxLength="20"
-        />
-        <br />
-        <br />
-        <button type="submit">Insert</button>
-      </form>
-      <div>{insertMsg}</div>
-
-      <br />
-      <hr />
-      <br />
-
-      <h2>Update Name in DemoTable</h2>
-      <p>Values are case sensitive.</p>
-      <form onSubmit={handleUpdate}>
-        Old Name:{' '}
-        <input
-          type="text"
-          value={oldName}
-          onChange={(e) => setOldName(e.target.value)}
-          placeholder="Enter Old Name"
-          required
-        />
-        <br />
-        <br />
-        New Name:{' '}
-        <input
-          type="text"
-          value={newName}
-          onChange={(e) => setNewName(e.target.value)}
-          placeholder="Enter New Name"
-          maxLength="20"
-        />
-        <br />
-        <br />
-        <button type="submit">Update</button>
-      </form>
-      <div>{updateMsg}</div>
-
-      <br />
-      <hr />
-      <br />
-
-      <h2>Count the Tuples in DemoTable</h2>
-      <button onClick={handleCount}>Count</button>
-      <br />
-      <br />
-      <div>{countMsg}</div>
-    </div>
+           {/* CONTENT FOR THE TABS ETC  */}
+            <Card
+              style={{
+                borderRadius: 16,
+                boxShadow: '0 6px 18px rgba(0,0,0,0.04)',
+              }}
+              bodyStyle={{ padding: 20 }}
+            >
+              <Tabs
+                defaultActiveKey="manage"
+                size="large"
+                items={[
+                  {
+                    key: 'manage',
+                    label: (
+                      <span style={tabLabelStyle}>
+                        <EditOutlined style={{ marginRight: 2 }} />
+                        Manage Records
+                      </span>
+                    ),
+                    children: manageTab,
+                  },
+                  {
+                    key: 'browse',
+                    label: (
+                      <span style={tabLabelStyle}>
+                        <FilterOutlined style={{ marginRight: 2 }} />
+                        Browse & Search
+                      </span>
+                    ),
+                    children: browseTab,
+                  },
+                  {
+                    key: 'analytics',
+                    label: (
+                      <span style={tabLabelStyle}>
+                        <BarChartOutlined style={{ marginRight: 2 }} />
+                        Advanced Analytics
+                      </span>
+                    ),
+                    children: analyticsTab,
+                  },
+                ]}
+              />
+            </Card>
+          </Space>
+        </Content>
+      </Layout>
+    </AntApp>
   );
 }
 
