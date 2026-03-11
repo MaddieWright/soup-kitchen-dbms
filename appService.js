@@ -144,11 +144,26 @@ async function countDemotable() {
     });
 }
 
+async function fetchVolunteers() {
+    return await withOracleDB(async (connection) => {
+        const result = await connection.execute(`
+            SELECT VolunteerID, FullName, Phone, DateJoined
+            FROM Volunteer
+            ORDER BY FullName
+        `);
+
+        return result.rows;
+    }).catch((err) => {
+        console.error(err);
+        return [];
+    });
+}
 module.exports = {
     testOracleConnection,
     fetchDemotableFromDb,
     initiateDemotable, 
     insertDemotable, 
     updateNameDemotable, 
-    countDemotable
+    countDemotable, 
+    fetchVolunteers,
 };

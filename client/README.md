@@ -6,7 +6,7 @@
 
 ## Notes 
 
-Note that you have to start the backend as well in order for the frontend to connect. You can follow the instructions in /team_89/README.md to run the remote-start.sh on school servers. 
+Note that you have to start the backend as well in order for the frontend to connect. You can follow the instructions in /team_89/README.md to run the remote-start.sh on school servers, and then server-tunnel.sh on local 
 
 ## Styling 
 

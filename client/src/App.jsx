@@ -11,6 +11,7 @@ import {
   Tabs,
   Tag,
   Typography,
+  Button,
 } from 'antd';
 import {
   BarChartOutlined,
@@ -47,7 +48,38 @@ function App() {
     }
   }
 
+  const [volunteers, setVolunteers] = useState([]);
+
+  async function fetchVolunteers() {
+  try {
+    const response = await fetch('/api/volunteers');
+    const data = await response.json();
+
+    if (data.success) {
+      const normalizedRows = (data.data || []).map((row, index) => ({
+        key: index,
+        volunteerId: row[0],
+        fullName: row[1],
+        phone: row[2],
+        dateJoined: row[3],
+      }));
+
+      setVolunteers(normalizedRows);
+      print(volunteers)
+    } else {
+      setVolunteers([]);
+    }
+  } catch (error) {
+    console.error('Failed to fetch volunteers:', error);
+    setVolunteers([]);
+  }
+}
+
+
+
+
   useEffect(() => {
+    fetchVolunteers();
     checkDbConnection();
   }, []);
 
@@ -214,11 +246,17 @@ function App() {
           style={{ borderRadius: 14, marginTop: 8 }}
           bodyStyle={{ padding: 20 }}
         >
+          {/*hardcoded to test fetching volunteers for now */}
           <QueryResultTable
-            columns={demoColumns}
-            data={[]}
-            emptyMessage="Query results will appear here once a search or report is run."
-          />
+  columns={[
+    { title: 'Volunteer ID', dataIndex: 'volunteerId', key: 'volunteerId' },
+    { title: 'Full Name', dataIndex: 'fullName', key: 'fullName' },
+    { title: 'Phone', dataIndex: 'phone', key: 'phone' },
+    { title: 'Date Joined', dataIndex: 'dateJoined', key: 'dateJoined' },
+  ]}
+  data={volunteers}
+  emptyMessage="No volunteers found."
+/>
         </Card>
       </PageSection>
     </Space>

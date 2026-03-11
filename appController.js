@@ -66,5 +66,16 @@ router.get('/count-demotable', async (req, res) => {
     }
 });
 
+// simple endpoint to test grabbing all values from volunteers
+router.get('/volunteers', async (req, res) => {
+    try {
+        const volunteers = await appService.fetchVolunteers();
+        res.json({ success: true, data: volunteers });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ success: false, message: err.message });
+    }
+});
 
 module.exports = router;
+
