@@ -5,6 +5,7 @@ import {
     Badge,
     Card,
     Col,
+    InputNumber,
     Layout,
     Row,
     Space,
@@ -12,6 +13,7 @@ import {
     Tag,
     Typography,
     Button,
+    Alert,
 } from 'antd';
 import {
     BarChartOutlined,
@@ -252,10 +254,64 @@ function App() {
         </Space>
     );
 
-    // all the items in the analytics tab -> group by, having, nested, and division. i put them here because they didn't really fit anywhere else. 
-    // now that i think of it maybe we need a query results table for this page too 
-    // TODO -> add query results table for advanced analytics? 
-    // or potentially just combine the browse tab and this one. i think a cute way to fit everything in would be a carousel: https://ant.design/components/carousel 
+    const [salaryByRole, setSalaryByRole] = useState([]);
+    const [salaryByRoleLoading, setSalaryByRoleLoading] = useState(false);
+    const [salaryByRoleError, setSalaryByRoleError] = useState(null);
+
+    async function fetchSalaryByRole() {
+        setSalaryByRoleLoading(true);
+        setSalaryByRoleError(null);
+        try {
+            const res = await fetch('/api/analytics/salary-by-role');
+            const data = await res.json();
+            if (data.success) {
+                setSalaryByRole((data.data || []).map((row, i) => ({
+                    key: i,
+                    role: row[0],
+                    staffCount: row[1],
+                    avgSalary: row[2] != null ? row[2] : '—',
+                    minSalary: row[3] != null ? row[3] : '—',
+                    maxSalary: row[4] != null ? row[4] : '—',
+                })));
+            } else {
+                setSalaryByRoleError(data.message || 'Query failed.');
+            }
+        } catch {
+            setSalaryByRoleError('Server error.');
+        } finally {
+            setSalaryByRoleLoading(false);
+        }
+    }
+
+    const [minStaffCount, setMinStaffCount] = useState(1);
+    const [rolesMinStaff, setRolesMinStaff] = useState([]);
+    const [rolesMinStaffLoading, setRolesMinStaffLoading] = useState(false);
+    const [rolesMinStaffError, setRolesMinStaffError] = useState(null);
+
+    async function fetchRolesMinStaff() {
+        setRolesMinStaffLoading(true);
+        setRolesMinStaffError(null);
+        try {
+            const res = await fetch(`/api/analytics/roles-min-staff?minCount=${minStaffCount}`);
+            const data = await res.json();
+            if (data.success) {
+                setRolesMinStaff((data.data || []).map((row, i) => ({
+                    key: i,
+                    role: row[0],
+                    staffCount: row[1],
+                    avgSalary: row[2] != null ? row[2] : '—',
+                })));
+            } else {
+                setRolesMinStaffError(data.message || 'Query failed.');
+            }
+        } catch {
+            setRolesMinStaffError('Server error.');
+        } finally {
+            setRolesMinStaffLoading(false);
+        }
+    }
+
+    // all the items in the analytics tab -> group by, having, nested, and division.
     const analyticsTab = (
         <Space orientation="vertical" size={20} style={{ width: '100%' }}>
             <PageSection
@@ -265,27 +321,87 @@ function App() {
                 <Row gutter={[16, 16]}>
                     <Col xs={24} sm={12} xl={6}>
                         <Card
-                            title="Group By"
+                            title="Group By — Salary by Role"
                             style={{ borderRadius: 14 }}
                             bodyStyle={{ padding: 20 }}
                         >
-                            <Placeholder
-                                title="Group By placeholder"
-                                description="Summary reports grouped by category or role can go here."
-                            />
+                            <Space direction="vertical" style={{ width: '100%' }}>
+                                <Text type="secondary">
+                                    Shows staff count and salary stats (avg, min, max) grouped by role.
+                                </Text>
+                                <Button
+                                    type="primary"
+                                    block
+                                    loading={salaryByRoleLoading}
+                                    onClick={fetchSalaryByRole}
+                                >
+                                    Run Query
+                                </Button>
+                                {salaryByRoleError && (
+                                    <Alert type="error" showIcon message={salaryByRoleError} />
+                                )}
+                                {salaryByRole.length > 0 && (
+                                    <QueryResultTable
+                                        columns={[
+                                            { title: 'Role', dataIndex: 'role', key: 'role' },
+                                            { title: '# Staff', dataIndex: 'staffCount', key: 'staffCount' },
+                                            { title: 'Avg Salary', dataIndex: 'avgSalary', key: 'avgSalary' },
+                                            { title: 'Min', dataIndex: 'minSalary', key: 'minSalary' },
+                                            { title: 'Max', dataIndex: 'maxSalary', key: 'maxSalary' },
+                                        ]}
+                                        data={salaryByRole}
+                                        emptyMessage="No staff members found."
+                                    />
+                                )}
+                            </Space>
                         </Card>
                     </Col>
 
                     <Col xs={24} sm={12} xl={6}>
                         <Card
-                            title="Having"
+                            title="Having — Roles with Min Staff"
                             style={{ borderRadius: 14 }}
                             bodyStyle={{ padding: 20 }}
                         >
-                            <Placeholder
-                                title="Having placeholder"
-                                description="Use this for aggregate filters after grouping."
-                            />
+                            <Space direction="vertical" style={{ width: '100%' }}>
+                                <Text type="secondary">
+                                    Filters roles that have at least N staff members (HAVING clause).
+                                </Text>
+                                <Space>
+                                    <Text>Min staff:</Text>
+                                    <InputNumber
+                                        min={1}
+                                        value={minStaffCount}
+                                        onChange={(val) => setMinStaffCount(val || 1)}
+                                        style={{ width: 80 }}
+                                    />
+                                </Space>
+                                <Button
+                                    type="primary"
+                                    block
+                                    loading={rolesMinStaffLoading}
+                                    onClick={fetchRolesMinStaff}
+                                >
+                                    Run Query
+                                </Button>
+                                {rolesMinStaffError && (
+                                    <Alert type="error" showIcon message={rolesMinStaffError} />
+                                )}
+                                {rolesMinStaff.length > 0 && (
+                                    <QueryResultTable
+                                        columns={[
+                                            { title: 'Role', dataIndex: 'role', key: 'role' },
+                                            { title: '# Staff', dataIndex: 'staffCount', key: 'staffCount' },
+                                            { title: 'Avg Salary', dataIndex: 'avgSalary', key: 'avgSalary' },
+                                        ]}
+                                        data={rolesMinStaff}
+                                        emptyMessage="No roles match this filter."
+                                    />
+                                )}
+                                {rolesMinStaff.length === 0 && !rolesMinStaffLoading && !rolesMinStaffError && rolesMinStaffError !== null && (
+                                    <Text type="secondary">No roles match this filter.</Text>
+                                )}
+                            </Space>
                         </Card>
                     </Col>
 
@@ -310,7 +426,7 @@ function App() {
                         >
                             <Placeholder
                                 title="Division placeholder"
-                                description="Use this for “all required conditions met” style queries."
+                                description='Use this for "all required conditions met" style queries.'
                             />
                         </Card>
                     </Col>

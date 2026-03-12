@@ -287,6 +287,39 @@ async function deleteStaffMember(volunteerID) {
     });
 }
 
+// Query 7: GROUP BY — salary stats per role
+async function fetchSalaryByRole() {
+    return await withOracleDB(async (connection) => {
+        const result = await connection.execute(`
+            SELECT s.Role,
+                   COUNT(*) AS StaffCount,
+                   ROUND(AVG(s.Salary), 2) AS AvgSalary,
+                   MIN(s.Salary) AS MinSalary,
+                   MAX(s.Salary) AS MaxSalary
+            FROM StaffMember s
+            GROUP BY s.Role
+            ORDER BY s.Role
+        `);
+        return result.rows;
+    }).catch(() => []);
+}
+
+// Query 8: HAVING — roles with at least minCount staff members
+async function fetchRolesWithMinStaff(minCount) {
+    return await withOracleDB(async (connection) => {
+        const result = await connection.execute(`
+            SELECT s.Role,
+                   COUNT(*) AS StaffCount,
+                   ROUND(AVG(s.Salary), 2) AS AvgSalary
+            FROM StaffMember s
+            GROUP BY s.Role
+            HAVING COUNT(*) >= :minCount
+            ORDER BY COUNT(*) DESC
+        `, [Number(minCount)]);
+        return result.rows;
+    }).catch(() => []);
+}
+
 module.exports = {
     testOracleConnection,
     fetchDemotableFromDb,
@@ -304,4 +337,6 @@ module.exports = {
     insertStaffMember,
     updateStaffMember,
     deleteStaffMember,
+    fetchSalaryByRole,
+    fetchRolesWithMinStaff,
 };
