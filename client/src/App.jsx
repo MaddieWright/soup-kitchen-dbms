@@ -318,17 +318,18 @@ function App() {
                 title="Advanced Analytics"
                 description="More advanced query features for aggregation and relationship-based results."
             >
-                <Row gutter={[16, 16]}>
-                    <Col xs={24} sm={12} xl={6}>
+                <Row gutter={[16, 16]} align="stretch">
+                    <Col xs={24} xl={12} style={{ display: 'flex', flexDirection: 'column' }}>
                         <Card
-                            title="Group By — Salary by Role"
-                            style={{ borderRadius: 14 }}
+                            title="Group By - Salary by Role"
+                            style={{ borderRadius: 14, height: '100%' }}
                             bodyStyle={{ padding: 20 }}
                         >
                             <Space direction="vertical" style={{ width: '100%' }}>
                                 <Text type="secondary">
                                     Shows staff count and salary stats (avg, min, max) grouped by role.
                                 </Text>
+                                <div style={{ height: 32 }} />
                                 <Button
                                     type="primary"
                                     block
@@ -351,16 +352,17 @@ function App() {
                                         ]}
                                         data={salaryByRole}
                                         emptyMessage="No staff members found."
+                                        scroll={{ x: true }}
                                     />
                                 )}
                             </Space>
                         </Card>
                     </Col>
 
-                    <Col xs={24} sm={12} xl={6}>
+                    <Col xs={24} xl={12} style={{ display: 'flex', flexDirection: 'column' }}>
                         <Card
-                            title="Having — Roles with Min Staff"
-                            style={{ borderRadius: 14 }}
+                            title="Having - Roles with Min Staff"
+                            style={{ borderRadius: 14, height: '100%' }}
                             bodyStyle={{ padding: 20 }}
                         >
                             <Space direction="vertical" style={{ width: '100%' }}>

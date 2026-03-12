@@ -10,7 +10,8 @@ function QueryResultTable({
   rowKey = 'key',
   emptyMessage = 'No results to display yet.',
   loading = false,
-  size = 'middle',
+  size = 'small',
+  scroll,
 }) {
   const normalizedData = data.map((row, index) => ({
     key: row?.key ?? index,
@@ -46,6 +47,7 @@ function QueryResultTable({
       loading={loading}
       pagination={{ pageSize: 8, showSizeChanger: false }}
       size={size}
+      scroll={scroll}
       bordered
     />
   );
