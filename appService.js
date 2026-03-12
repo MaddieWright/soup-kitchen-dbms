@@ -189,4 +189,25 @@ function mapOracleError(err) {
         default:
             return `Database Error: ${err.message}`; 
     }
-};
+}
+
+async function executeQuery(sql, binds = [], options = { autoCommit: true }) {
+    return await withOracleDB(async (connection) => {
+        try {
+            const result = await connection.execute(sql, binds, options);
+            
+            return { 
+                success: true, 
+                data: result 
+            };
+        } catch (err) {
+
+            console.error(`[DB Error ${err.errorNum}]: ${err.message}`);
+            
+            return { 
+                success: false, 
+                message: mapOracleError(err) 
+            };
+        }
+    });
+}
