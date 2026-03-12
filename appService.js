@@ -91,7 +91,7 @@ async function initiateDemotable() {
     return await withOracleDB(async (connection) => {
         try {
             await connection.execute(`DROP TABLE DEMOTABLE`);
-        } catch(err) {
+        } catch (err) {
             console.log('Table might not exist, proceeding to create...');
         }
 
@@ -210,6 +210,83 @@ async function fetchVolunteerRelated(volunteerID) {
     }).catch(() => ({ staffMember: null, works: [] }));
 }
 
+async function fetchStaffMembers() {
+    return await withOracleDB(async (connection) => {
+        const result = await connection.execute(`
+            SELECT s.VolunteerID, v.FullName, s.Role, s.Salary
+            FROM StaffMember s
+            JOIN Volunteer v ON s.VolunteerID = v.VolunteerID
+            ORDER BY v.FullName
+        `);
+        return result.rows;
+    }).catch(() => []);
+}
+
+async function fetchRoles() {
+    return await withOracleDB(async (connection) => {
+        const result = await connection.execute(`SELECT Role, AccessLvl FROM RoleAccess ORDER BY Role`);
+        return result.rows;
+    }).catch(() => []);
+}
+
+async function insertStaffMember(volunteerID, role, salary) {
+    return await withOracleDB(async (connection) => {
+        const volCheck = await connection.execute(
+            `SELECT 1 FROM Volunteer WHERE VolunteerID = :id`, [volunteerID]
+        );
+        if (volCheck.rows.length === 0) {
+            throw new Error(`Volunteer ID "${volunteerID}" does not exist.`);
+        }
+        const roleCheck = await connection.execute(
+            `SELECT 1 FROM RoleAccess WHERE Role = :role`, [role]
+        );
+        if (roleCheck.rows.length === 0) {
+            throw new Error(`Role "${role}" does not exist in RoleAccess.`);
+        }
+        const result = await connection.execute(
+            `INSERT INTO StaffMember (VolunteerID, Role, Salary) VALUES (:volunteerID, :role, :salary)`,
+            [volunteerID, role, salary != null && salary !== '' ? Number(salary) : null],
+            { autoCommit: true }
+        );
+        return result.rowsAffected && result.rowsAffected > 0;
+    });
+}
+
+async function updateStaffMember(volunteerID, role, salary) {
+    return await withOracleDB(async (connection) => {
+        const roleCheck = await connection.execute(
+            `SELECT 1 FROM RoleAccess WHERE Role = :role`, [role]
+        );
+        if (roleCheck.rows.length === 0) {
+            throw new Error(`Role "${role}" does not exist in RoleAccess.`);
+        }
+        const result = await connection.execute(
+            `UPDATE StaffMember SET Role=:role, Salary=:salary WHERE VolunteerID=:volunteerID`,
+            [role, salary != null && salary !== '' ? Number(salary) : null, volunteerID],
+            { autoCommit: true }
+        );
+        return result.rowsAffected && result.rowsAffected > 0;
+    });
+}
+
+async function deleteStaffMember(volunteerID) {
+    return await withOracleDB(async (connection) => {
+        const shiftCheck = await connection.execute(
+            `SELECT COUNT(*) FROM Shift WHERE ManagerID = :volunteerID`, [volunteerID]
+        );
+        const count = shiftCheck.rows[0][0];
+        if (count > 0) {
+            throw new Error(`Cannot delete: this staff member manages ${count} shift(s). Reassign or delete those shifts first.`);
+        }
+        const result = await connection.execute(
+            `DELETE FROM StaffMember WHERE VolunteerID=:volunteerID`,
+            [volunteerID],
+            { autoCommit: true }
+        );
+        return result.rowsAffected && result.rowsAffected > 0;
+    });
+}
+
 module.exports = {
     testOracleConnection,
     fetchDemotableFromDb,
@@ -222,4 +299,9 @@ module.exports = {
     updateVolunteer,
     deleteVolunteer,
     fetchVolunteerRelated,
+    fetchStaffMembers,
+    fetchRoles,
+    insertStaffMember,
+    updateStaffMember,
+    deleteStaffMember,
 };

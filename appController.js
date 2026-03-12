@@ -19,7 +19,7 @@ router.get('/check-db-connection', async (req, res) => {
 
 router.get('/demotable', async (req, res) => {
     const tableContent = await appService.fetchDemotableFromDb();
-    res.json({data: tableContent});
+    res.json({ data: tableContent });
 });
 
 router.post("/initiate-demotable", async (req, res) => {
@@ -54,13 +54,13 @@ router.post("/update-name-demotable", async (req, res) => {
 router.get('/count-demotable', async (req, res) => {
     const tableCount = await appService.countDemotable();
     if (tableCount >= 0) {
-        res.json({ 
-            success: true,  
+        res.json({
+            success: true,
             count: tableCount
         });
     } else {
-        res.status(500).json({ 
-            success: false, 
+        res.status(500).json({
+            success: false,
             count: tableCount
         });
     }
@@ -99,6 +99,44 @@ router.get('/volunteers/:id/related', async (req, res) => {
     res.json(related);
 });
 
+router.get('/staff', async (req, res) => {
+    const staff = await appService.fetchStaffMembers();
+    res.json({ success: true, data: staff });
+});
+
+router.get('/roles', async (req, res) => {
+    const roles = await appService.fetchRoles();
+    res.json({ success: true, data: roles });
+});
+
+router.post('/staff', async (req, res) => {
+    const { volunteerID, role, salary } = req.body;
+    try {
+        await appService.insertStaffMember(volunteerID, role, salary);
+        res.json({ success: true });
+    } catch (err) {
+        res.status(400).json({ success: false, message: err.message });
+    }
+});
+
+router.put('/staff/:id', async (req, res) => {
+    const { role, salary } = req.body;
+    try {
+        const result = await appService.updateStaffMember(req.params.id, role, salary);
+        result ? res.json({ success: true }) : res.status(500).json({ success: false, message: 'No rows updated.' });
+    } catch (err) {
+        res.status(400).json({ success: false, message: err.message });
+    }
+});
+
+router.delete('/staff/:id', async (req, res) => {
+    try {
+        const result = await appService.deleteStaffMember(req.params.id);
+        result ? res.json({ success: true }) : res.status(500).json({ success: false, message: 'Delete failed.' });
+    } catch (err) {
+        res.status(400).json({ success: false, message: err.message });
+    }
+});
 
 module.exports = router;
 
