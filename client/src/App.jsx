@@ -27,6 +27,9 @@ import {
 import PageSection from './components/PageSection';
 import Placeholder from './components/Placeholder';
 import QueryResultTable from './components/QueryResultTable';
+import VolunteerInsertForm from './components/VolunteerInsertForm';
+import VolunteerDeletePanel from './components/VolunteerDeletePanel';
+import VolunteerUpdatePanel from './components/VolunteerUpdatePanel';
 
 const { Header, Content } = Layout;
 const { Title, Text } = Typography;
@@ -119,16 +122,12 @@ function App() {
               title={
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                   <PlusCircleOutlined />
-                  Insert
+                  Insert Volunteer
                 </span>
               }
               style={{ borderRadius: 14 }}
-              bodyStyle={{ padding: 20 }}
             >
-              <Placeholder
-                title="Insert page placeholder"
-                description="Add form inputs, modal triggers, and a reusable results table here later."
-              />
+              <VolunteerInsertForm onSuccess={fetchVolunteers} />
             </Card>
           </Col>
 
@@ -137,16 +136,12 @@ function App() {
               title={
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                   <EditOutlined />
-                  Update
+                  Update Volunteer
                 </span>
               }
               style={{ borderRadius: 14 }}
-              bodyStyle={{ padding: 20 }}
             >
-              <Placeholder
-                title="Update page placeholder"
-                description="This area can hold edit forms, selected-record details, and validation feedback."
-              />
+              <VolunteerUpdatePanel volunteers={volunteers} onSuccess={fetchVolunteers} />
             </Card>
           </Col>
 
@@ -155,16 +150,12 @@ function App() {
               title={
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                   <DeleteOutlined />
-                  Delete
+                  Delete Volunteer
                 </span>
               }
               style={{ borderRadius: 14 }}
-              bodyStyle={{ padding: 20 }}
             >
-              <Placeholder
-                title="Delete page placeholder"
-                description="Use this section for delete confirmation flows and affected-record summaries."
-              />
+              <VolunteerDeletePanel volunteers={volunteers} onSuccess={fetchVolunteers} />
             </Card>
           </Col>
         </Row>

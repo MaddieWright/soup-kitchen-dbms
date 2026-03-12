@@ -158,12 +158,68 @@ async function fetchVolunteers() {
         return [];
     });
 }
+
+async function insertVolunteer(volunteerID, fullName, phone, dateJoined) {
+    return await withOracleDB(async (connection) => {
+        const result = await connection.execute(
+            `INSERT INTO Volunteer (VolunteerID, FullName, Phone, DateJoined) 
+             VALUES (:volunteerID, :fullName, :phone, TO_DATE(:dateJoined, 'YYYY-MM-DD'))`,
+            [volunteerID, fullName, phone, dateJoined],
+            { autoCommit: true }
+        );
+        return result.rowsAffected && result.rowsAffected > 0;
+    }).catch(() => false);
+}
+
+async function updateVolunteer(volunteerID, fullName, phone) {
+    return await withOracleDB(async (connection) => {
+        const result = await connection.execute(
+            `UPDATE Volunteer SET FullName=:fullName, Phone=:phone WHERE VolunteerID=:volunteerID`,
+            [fullName, phone, volunteerID],
+            { autoCommit: true }
+        );
+        return result.rowsAffected && result.rowsAffected > 0;
+    }).catch(() => false);
+}
+
+async function deleteVolunteer(volunteerID) {
+    return await withOracleDB(async (connection) => {
+        const result = await connection.execute(
+            `DELETE FROM Volunteer WHERE VolunteerID=:volunteerID`,
+            [volunteerID],
+            { autoCommit: true }
+        );
+        return result.rowsAffected && result.rowsAffected > 0;
+    }).catch(() => false);
+}
+
+async function fetchVolunteerRelated(volunteerID) {
+    return await withOracleDB(async (connection) => {
+        const staffResult = await connection.execute(
+            `SELECT VolunteerID, Role, Salary FROM StaffMember WHERE VolunteerID = :volunteerID`,
+            [volunteerID]
+        );
+        const worksResult = await connection.execute(
+            `SELECT ShiftID, StartDate FROM Works WHERE VolunteerID = :volunteerID`,
+            [volunteerID]
+        );
+        return {
+            staffMember: staffResult.rows.length > 0 ? staffResult.rows[0] : null,
+            works: worksResult.rows,
+        };
+    }).catch(() => ({ staffMember: null, works: [] }));
+}
+
 module.exports = {
     testOracleConnection,
     fetchDemotableFromDb,
-    initiateDemotable, 
-    insertDemotable, 
-    updateNameDemotable, 
-    countDemotable, 
+    initiateDemotable,
+    insertDemotable,
+    updateNameDemotable,
+    countDemotable,
     fetchVolunteers,
+    insertVolunteer,
+    updateVolunteer,
+    deleteVolunteer,
+    fetchVolunteerRelated,
 };
