@@ -68,7 +68,6 @@ function App() {
       }));
 
       setVolunteers(normalizedRows);
-      print(volunteers)
     } else {
       setVolunteers([]);
     }
