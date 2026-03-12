@@ -211,3 +211,18 @@ async function executeQuery(sql, binds = [], options = { autoCommit: true }) {
         }
     });
 }
+
+async function insertDemotable(id, name) {
+    const sql = `INSERT INTO DEMOTABLE (id, name) VALUES (:id, :name)`;
+    const binds = [id, name];
+    
+
+    const response = await executeQuery(sql, binds);
+
+    if (response.success) {
+        return { success: true, rowsAffected: response.data.rowsAffected };
+    } else {
+
+        return { success: false, error: response.message };
+    }
+};
