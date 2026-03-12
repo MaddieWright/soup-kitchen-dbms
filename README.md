@@ -50,8 +50,8 @@ Execute the remote start script:
 ### TLDR 
 1. Create env file/edit it with your info 
 2. Ssh into ubc server. 
-`ssh (yourCWL)3@remote.students.cs.ubc.ca`
+`ssh (yourCWL)@remote.students.cs.ubc.ca`
 3. Go to folder with cpsc 304 project (clone from github repo if you haven't already) and then run  sh ./remote-start.sh from the folder. keep the port # in mind 
-4. On another terminal on local run this in the team_89 folder, following the provided instruction:
+4. On another terminal on local run this in the team_89 folder, following the provided instructions:
 `sh ./scripts/mac/server-tunnel.sh`
 5. You should be connected now 
