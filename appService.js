@@ -166,4 +166,27 @@ module.exports = {
     updateNameDemotable, 
     countDemotable, 
     fetchVolunteers,
+}
+
+function mapOracleError(err) {
+    if (!err || !err.errorNum) {
+        return err.message || "An unknown database error occurred.";
+    }
+
+    switch (err.errorNum) {
+        case 1: 
+            return "Duplicate entry: This record already exists in the system.";
+        case 1400: 
+            return "Missing information: Please ensure all required fields are filled out.";
+        case 2290: 
+            return "Invalid input: The data provided does not meet system requirements.";
+        case 2291: 
+            return "Missing reference: The related record (e.g., Volunteer, Location, or Donor) does not exist.";
+        case 2292: 
+            return "Cannot delete: This item is currently being used elsewhere (e.g., linked to an active meal service).";
+        case 904: 
+            return "System error: A query attempted to access an invalid column.";
+        default:
+            return `Database Error: ${err.message}`; 
+    }
 };
