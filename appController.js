@@ -77,5 +77,28 @@ router.get('/volunteers', async (req, res) => {
     }
 });
 
+router.post('/volunteers', async (req, res) => {
+    const { volunteerID, fullName, phone, dateJoined } = req.body;
+    const result = await appService.insertVolunteer(volunteerID, fullName, phone, dateJoined);
+    result ? res.json({ success: true }) : res.status(500).json({ success: false });
+});
+
+router.put('/volunteers/:id', async (req, res) => {
+    const { fullName, phone } = req.body;
+    const result = await appService.updateVolunteer(req.params.id, fullName, phone);
+    result ? res.json({ success: true }) : res.status(500).json({ success: false });
+});
+
+router.delete('/volunteers/:id', async (req, res) => {
+    const result = await appService.deleteVolunteer(req.params.id);
+    result ? res.json({ success: true }) : res.status(500).json({ success: false });
+});
+
+router.get('/volunteers/:id/related', async (req, res) => {
+    const related = await appService.fetchVolunteerRelated(req.params.id);
+    res.json(related);
+});
+
+
 module.exports = router;
 
