@@ -147,6 +147,21 @@ router.delete('/staff/:id', async (req, res) => {
     }
 });
 
+// Join: Volunteer + Works + Shift filtered by ShiftType
+router.get('/join/volunteers-by-shift', async (req, res) => {
+    const { shiftType } = req.query;
+    if (!shiftType || !shiftType.trim()) {
+        return res.status(400).json({ success: false, message: 'shiftType query parameter is required.' });
+    }
+    console.log(`[ACTION] join volunteers-by-shift shiftType=${shiftType}`);
+    try {
+        const rows = await appService.fetchVolunteersByShiftType(shiftType.trim());
+        res.json({ success: true, data: rows });
+    } catch (err) {
+        res.status(500).json({ success: false, message: err.message });
+    }
+});
+
 // Query 7: GROUP BY — salary stats per role
 router.get('/analytics/salary-by-role', async (req, res) => {
     try {

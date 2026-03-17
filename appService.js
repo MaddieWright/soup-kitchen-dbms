@@ -287,6 +287,23 @@ async function deleteStaffMember(volunteerID) {
     });
 }
 
+// Join: Volunteer + Works + Shift filtered by ShiftType (user input)
+async function fetchVolunteersByShiftType(shiftType) {
+    return await withOracleDB(async (connection) => {
+        const result = await connection.execute(`
+            SELECT v.VolunteerID, v.FullName, v.Phone,
+                   s.ShiftID, TO_CHAR(s.StartDate, 'YYYY-MM-DD') AS StartDate,
+                   s.ShiftType, s.LocationAddress
+            FROM Volunteer v
+            JOIN Works w ON v.VolunteerID = w.VolunteerID
+            JOIN Shift s ON w.ShiftID = s.ShiftID AND w.StartDate = s.StartDate
+            WHERE UPPER(s.ShiftType) LIKE UPPER('%' || :shiftType || '%')
+            ORDER BY v.FullName
+        `, [shiftType]);
+        return result.rows;
+    }).catch(() => []);
+}
+
 // Query 7: GROUP BY — salary stats per role
 async function fetchSalaryByRole() {
     return await withOracleDB(async (connection) => {
@@ -339,4 +356,5 @@ module.exports = {
     deleteStaffMember,
     fetchSalaryByRole,
     fetchRolesWithMinStaff,
+    fetchVolunteersByShiftType,
 };

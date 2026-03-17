@@ -5,6 +5,7 @@ import {
     Badge,
     Card,
     Col,
+    Input,
     InputNumber,
     Layout,
     Row,
@@ -165,7 +166,47 @@ function App() {
     );
 
 
-    // all the items in the browse and search tab -> selection, projection, and join. i grouped them this way so we'd only have 1 query results table between all the tabs 
+    // Join: Volunteer + Works + Shift by ShiftType
+    const [shiftTypeInput, setShiftTypeInput] = useState('');
+    const [joinResults, setJoinResults] = useState([]);
+    const [joinLoading, setJoinLoading] = useState(false);
+    const [joinError, setJoinError] = useState(null);
+    const [joinRan, setJoinRan] = useState(false);
+
+    async function fetchVolunteersByShiftType() {
+        if (!shiftTypeInput.trim()) {
+            setJoinError('Please enter a shift type.');
+            return;
+        }
+        setJoinLoading(true);
+        setJoinError(null);
+        setJoinRan(false);
+        try {
+            const res = await fetch(`/api/join/volunteers-by-shift?shiftType=${encodeURIComponent(shiftTypeInput.trim())}`);
+            const data = await res.json();
+            if (data.success) {
+                setJoinResults((data.data || []).map((row, i) => ({
+                    key: i,
+                    volunteerID: row[0],
+                    fullName: row[1],
+                    phone: row[2],
+                    shiftID: row[3],
+                    startDate: row[4],
+                    shiftType: row[5],
+                    location: row[6],
+                })));
+                setJoinRan(true);
+            } else {
+                setJoinError(data.message || 'Query failed.');
+            }
+        } catch {
+            setJoinError('Server error.');
+        } finally {
+            setJoinLoading(false);
+        }
+    }
+
+    // all the items in the browse and search tab -> selection, projection, and join. i grouped them this way so we'd only have 1 query results table between all the tabs
     const browseTab = (
         <Space orientation="vertical" size={20} style={{ width: '100%' }}>
             <PageSection
@@ -220,10 +261,44 @@ function App() {
                             style={{ borderRadius: 14 }}
                             bodyStyle={{ padding: 20 }}
                         >
-                            <Placeholder
-                                title="Join placeholder"
-                                description="Joined multi-table views can be rendered here."
-                            />
+                            <Space direction="vertical" style={{ width: '100%' }}>
+                                <Text type="secondary">
+                                    Find volunteers and the shifts they worked, filtered by shift type
+                                    (joins Volunteer, Works, and Shift).
+                                </Text>
+                                <Input
+                                    placeholder='e.g. Lunch Service'
+                                    value={shiftTypeInput}
+                                    onChange={(e) => setShiftTypeInput(e.target.value)}
+                                    onPressEnter={fetchVolunteersByShiftType}
+                                    allowClear
+                                />
+                                <Button
+                                    type="primary"
+                                    block
+                                    loading={joinLoading}
+                                    onClick={fetchVolunteersByShiftType}
+                                >
+                                    Run Query
+                                </Button>
+                                {joinError && <Alert type="error" showIcon message={joinError} />}
+                                {joinRan && (
+                                    <QueryResultTable
+                                        columns={[
+                                            { title: 'Volunteer ID', dataIndex: 'volunteerID', key: 'volunteerID' },
+                                            { title: 'Name', dataIndex: 'fullName', key: 'fullName' },
+                                            { title: 'Phone', dataIndex: 'phone', key: 'phone' },
+                                            { title: 'Shift ID', dataIndex: 'shiftID', key: 'shiftID' },
+                                            { title: 'Date', dataIndex: 'startDate', key: 'startDate' },
+                                            { title: 'Shift Type', dataIndex: 'shiftType', key: 'shiftType' },
+                                            { title: 'Location', dataIndex: 'location', key: 'location' },
+                                        ]}
+                                        data={joinResults}
+                                        emptyMessage="No volunteers found for that shift type."
+                                        scroll={{ x: true }}
+                                    />
+                                )}
+                            </Space>
                         </Card>
                     </Col>
                 </Row>
