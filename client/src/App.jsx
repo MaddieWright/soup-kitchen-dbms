@@ -54,7 +54,17 @@ function App() {
         }
     }
 
-    const [volunteers, setVolunteers] = useState([]);
+    const volunteerColumns = [
+        { title: 'Volunteer ID', dataIndex: 'volunteerId', key: 'volunteerId' },
+        { title: 'Full Name', dataIndex: 'fullName', key: 'fullName' },
+        { title: 'Phone', dataIndex: 'phone', key: 'phone' },
+        { title: 'Date Joined', dataIndex: 'dateJoined', key: 'dateJoined' },
+    ];
+
+    const [queryResultColumns, setQueryResultColumns] = useState(volunteerColumns);
+    const [queryResultData, setQueryResultData] = useState([]);
+    const [queryResultEmpty, setQueryResultEmpty] = useState('No volunteers found.');
+    const [queryResultScroll, setQueryResultScroll] = useState(undefined);
 
     async function fetchVolunteers() {
         try {
@@ -70,13 +80,16 @@ function App() {
                     dateJoined: row[3],
                 }));
 
-                setVolunteers(normalizedRows);
+                setQueryResultColumns(volunteerColumns);
+                setQueryResultData(normalizedRows);
+                setQueryResultEmpty('No volunteers found.');
+                setQueryResultScroll(undefined);
             } else {
-                setVolunteers([]);
+                setQueryResultData([]);
             }
         } catch (error) {
             console.error('Failed to fetch volunteers:', error);
-            setVolunteers([]);
+            setQueryResultData([]);
         }
     }
 
@@ -168,7 +181,6 @@ function App() {
 
     // Join: Volunteer + Works + Shift by ShiftType
     const [shiftTypeInput, setShiftTypeInput] = useState('');
-    const [joinResults, setJoinResults] = useState([]);
     const [joinLoading, setJoinLoading] = useState(false);
     const [joinError, setJoinError] = useState(null);
     const [joinRan, setJoinRan] = useState(false);
@@ -185,7 +197,7 @@ function App() {
             const res = await fetch(`/api/join/volunteers-by-shift?shiftType=${encodeURIComponent(shiftTypeInput.trim())}`);
             const data = await res.json();
             if (data.success) {
-                setJoinResults((data.data || []).map((row, i) => ({
+                const rows = (data.data || []).map((row, i) => ({
                     key: i,
                     volunteerID: row[0],
                     fullName: row[1],
@@ -194,8 +206,20 @@ function App() {
                     startDate: row[4],
                     shiftType: row[5],
                     location: row[6],
-                })));
+                }));
                 setJoinRan(true);
+                setQueryResultColumns([
+                    { title: 'Volunteer ID', dataIndex: 'volunteerID', key: 'volunteerID' },
+                    { title: 'Name', dataIndex: 'fullName', key: 'fullName' },
+                    { title: 'Phone', dataIndex: 'phone', key: 'phone' },
+                    { title: 'Shift ID', dataIndex: 'shiftID', key: 'shiftID' },
+                    { title: 'Date', dataIndex: 'startDate', key: 'startDate' },
+                    { title: 'Shift Type', dataIndex: 'shiftType', key: 'shiftType' },
+                    { title: 'Location', dataIndex: 'location', key: 'location' },
+                ]);
+                setQueryResultData(rows);
+                setQueryResultEmpty('No volunteers found for that shift type.');
+                setQueryResultScroll({ x: true });
             } else {
                 setJoinError(data.message || 'Query failed.');
             }
@@ -282,22 +306,7 @@ function App() {
                                     Run Query
                                 </Button>
                                 {joinError && <Alert type="error" showIcon message={joinError} />}
-                                {joinRan && (
-                                    <QueryResultTable
-                                        columns={[
-                                            { title: 'Volunteer ID', dataIndex: 'volunteerID', key: 'volunteerID' },
-                                            { title: 'Name', dataIndex: 'fullName', key: 'fullName' },
-                                            { title: 'Phone', dataIndex: 'phone', key: 'phone' },
-                                            { title: 'Shift ID', dataIndex: 'shiftID', key: 'shiftID' },
-                                            { title: 'Date', dataIndex: 'startDate', key: 'startDate' },
-                                            { title: 'Shift Type', dataIndex: 'shiftType', key: 'shiftType' },
-                                            { title: 'Location', dataIndex: 'location', key: 'location' },
-                                        ]}
-                                        data={joinResults}
-                                        emptyMessage="No volunteers found for that shift type."
-                                        scroll={{ x: true }}
-                                    />
-                                )}
+                                {joinRan && <Text type="success">Results updated in the table below.</Text>}
                             </Space>
                         </Card>
                     </Col>
@@ -313,16 +322,11 @@ function App() {
                     style={{ borderRadius: 14, marginTop: 8 }}
                     bodyStyle={{ padding: 20 }}
                 >
-                    {/*hardcoded to test fetching volunteers for now */}
                     <QueryResultTable
-                        columns={[
-                            { title: 'Volunteer ID', dataIndex: 'volunteerId', key: 'volunteerId' },
-                            { title: 'Full Name', dataIndex: 'fullName', key: 'fullName' },
-                            { title: 'Phone', dataIndex: 'phone', key: 'phone' },
-                            { title: 'Date Joined', dataIndex: 'dateJoined', key: 'dateJoined' },
-                        ]}
-                        data={volunteers}
-                        emptyMessage="No volunteers found."
+                        columns={queryResultColumns}
+                        data={queryResultData}
+                        emptyMessage={queryResultEmpty}
+                        scroll={queryResultScroll}
                     />
                 </Card>
             </PageSection>
