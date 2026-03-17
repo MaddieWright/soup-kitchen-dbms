@@ -23,6 +23,7 @@ router.get('/demotable', async (req, res) => {
 });
 
 router.post("/initiate-demotable", async (req, res) => {
+    console.log(`[ACTION] initiate-demotable`);
     const initiateResult = await appService.initiateDemotable();
     if (initiateResult) {
         res.json({ success: true });
@@ -33,6 +34,7 @@ router.post("/initiate-demotable", async (req, res) => {
 
 router.post("/insert-demotable", async (req, res) => {
     const { id, name } = req.body;
+    console.log(`[ACTION] insert-demotable id=${id} name=${name}`);
     const insertResult = await appService.insertDemotable(id, name);
     if (insertResult) {
         res.json({ success: true });
@@ -43,6 +45,7 @@ router.post("/insert-demotable", async (req, res) => {
 
 router.post("/update-name-demotable", async (req, res) => {
     const { oldName, newName } = req.body;
+    console.log(`[ACTION] update-name-demotable oldName=${oldName} newName=${newName}`);
     const updateResult = await appService.updateNameDemotable(oldName, newName);
     if (updateResult) {
         res.json({ success: true });
@@ -79,17 +82,20 @@ router.get('/volunteers', async (req, res) => {
 
 router.post('/volunteers', async (req, res) => {
     const { volunteerID, fullName, phone, dateJoined } = req.body;
+    console.log(`[ACTION] insert volunteer id=${volunteerID} name=${fullName}`);
     const result = await appService.insertVolunteer(volunteerID, fullName, phone, dateJoined);
     result ? res.json({ success: true }) : res.status(500).json({ success: false });
 });
 
 router.put('/volunteers/:id', async (req, res) => {
     const { fullName, phone } = req.body;
+    console.log(`[ACTION] update volunteer id=${req.params.id} name=${fullName}`);
     const result = await appService.updateVolunteer(req.params.id, fullName, phone);
     result ? res.json({ success: true }) : res.status(500).json({ success: false });
 });
 
 router.delete('/volunteers/:id', async (req, res) => {
+    console.log(`[ACTION] delete volunteer id=${req.params.id}`);
     const result = await appService.deleteVolunteer(req.params.id);
     result ? res.json({ success: true }) : res.status(500).json({ success: false });
 });
@@ -111,6 +117,7 @@ router.get('/roles', async (req, res) => {
 
 router.post('/staff', async (req, res) => {
     const { volunteerID, role, salary } = req.body;
+    console.log(`[ACTION] insert staff volunteerID=${volunteerID} role=${role}`);
     try {
         await appService.insertStaffMember(volunteerID, role, salary);
         res.json({ success: true });
@@ -121,6 +128,7 @@ router.post('/staff', async (req, res) => {
 
 router.put('/staff/:id', async (req, res) => {
     const { role, salary } = req.body;
+    console.log(`[ACTION] update staff id=${req.params.id} role=${role}`);
     try {
         const result = await appService.updateStaffMember(req.params.id, role, salary);
         result ? res.json({ success: true }) : res.status(500).json({ success: false, message: 'No rows updated.' });
@@ -130,6 +138,7 @@ router.put('/staff/:id', async (req, res) => {
 });
 
 router.delete('/staff/:id', async (req, res) => {
+    console.log(`[ACTION] delete staff id=${req.params.id}`);
     try {
         const result = await appService.deleteStaffMember(req.params.id);
         result ? res.json({ success: true }) : res.status(500).json({ success: false, message: 'Delete failed.' });
