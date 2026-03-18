@@ -390,6 +390,32 @@ function App() {
         }
     }
 
+    const [divisionResults, setDivisionResults] = useState([]);
+    const [divisionLoading, setDivisionLoading] = useState(false);
+    const [divisionError, setDivisionError] = useState(null);
+
+    async function fetchDivisionAllShiftTypes() {
+        setDivisionLoading(true);
+        setDivisionError(null);
+        try {
+            const res = await fetch('/api/analytics/division-all-shift-types');
+            const data = await res.json();
+            if (data.success) {
+                setDivisionResults((data.data || []).map((row, i) => ({
+                    key: i,
+                    volunteerID: row[0],
+                    fullName: row[1],
+                })));
+            } else {
+                setDivisionError(data.message || 'Query failed.');
+            }
+        } catch {
+            setDivisionError('Server error.');
+        } finally {
+            setDivisionLoading(false);
+        }
+    }
+
     const [nestedAboveAvg, setNestedAboveAvg] = useState([]);
     const [nestedAboveAvgLoading, setNestedAboveAvgLoading] = useState(false);
     const [nestedAboveAvgError, setNestedAboveAvgError] = useState(null);
@@ -473,7 +499,7 @@ function App() {
                         >
                             <Space direction="vertical" style={{ width: '100%' }}>
                                 <Text type="secondary">
-                                    Filters roles that have at least N staff members (HAVING clause).
+                                    Filters roles that have at least N staff members.
                                 </Text>
                                 <Space>
                                     <Text>Min staff:</Text>
@@ -550,16 +576,39 @@ function App() {
                         </Card>
                     </Col>
 
-                    <Col xs={24} sm={12} xl={6}>
+                    <Col xs={24} xl={12} style={{ display: 'flex', flexDirection: 'column' }}>
                         <Card
-                            title="Division"
-                            style={{ borderRadius: 14 }}
+                            title="Division - Volunteers Who Worked Every Shift Type"
+                            style={{ borderRadius: 14, height: '100%' }}
                             bodyStyle={{ padding: 20 }}
                         >
-                            <Placeholder
-                                title="Division placeholder"
-                                description='Use this for "all required conditions met" style queries.'
-                            />
+                            <Space direction="vertical" style={{ width: '100%' }}>
+                                <Text type="secondary">
+                                    Volunteers who have worked at least one shift of every shift type
+                                    that exists in the system.
+                                </Text>
+                                <Button
+                                    type="primary"
+                                    block
+                                    loading={divisionLoading}
+                                    onClick={fetchDivisionAllShiftTypes}
+                                >
+                                    Run Query
+                                </Button>
+                                {divisionError && (
+                                    <Alert type="error" showIcon message={divisionError} />
+                                )}
+                                {divisionResults.length > 0 && (
+                                    <QueryResultTable
+                                        columns={[
+                                            { title: 'Volunteer ID', dataIndex: 'volunteerID', key: 'volunteerID' },
+                                            { title: 'Name', dataIndex: 'fullName', key: 'fullName' },
+                                        ]}
+                                        data={divisionResults}
+                                        emptyMessage="No volunteers have worked every shift type."
+                                    />
+                                )}
+                            </Space>
                         </Card>
                     </Col>
                 </Row>

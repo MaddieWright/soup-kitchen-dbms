@@ -337,6 +337,29 @@ async function fetchRolesWithMinStaff(minCount) {
     }).catch(() => []);
 }
 
+// Query 10: Division — volunteers who have worked every shift type
+async function fetchVolunteersAllShiftTypes() {
+    return await withOracleDB(async (connection) => {
+        const result = await connection.execute(`
+            SELECT v.VolunteerID, v.FullName
+            FROM Volunteer v
+            WHERE NOT EXISTS (
+                SELECT DISTINCT s.ShiftType
+                FROM Shift s
+                WHERE NOT EXISTS (
+                    SELECT 1
+                    FROM Works w
+                    JOIN Shift s2 ON w.ShiftID = s2.ShiftID AND w.StartDate = s2.StartDate
+                    WHERE w.VolunteerID = v.VolunteerID
+                      AND s2.ShiftType = s.ShiftType
+                )
+            )
+            ORDER BY v.FullName
+        `);
+        return result.rows;
+    }).catch(() => []);
+}
+
 // Query 9: Nested Aggregation with GROUP BY - roles whose avg salary exceeds the overall avg salary
 async function fetchRolesAboveAvgSalary() {
     return await withOracleDB(async (connection) => {
@@ -377,4 +400,5 @@ module.exports = {
     fetchRolesWithMinStaff,
     fetchVolunteersByShiftType,
     fetchRolesAboveAvgSalary,
+    fetchVolunteersAllShiftTypes,
 };

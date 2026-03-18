@@ -183,6 +183,16 @@ router.get('/analytics/roles-min-staff', async (req, res) => {
     }
 });
 
+// Query 10: Division - volunteers who have worked every shift type
+router.get('/analytics/division-all-shift-types', async (_req, res) => {
+    try {
+        const rows = await appService.fetchVolunteersAllShiftTypes();
+        res.json({ success: true, data: rows });
+    } catch (err) {
+        res.status(500).json({ success: false, message: err.message });
+    }
+});
+
 // Query 9: Nested Aggregation with GROUP BY - roles whose avg salary exceeds the overall avg
 router.get('/analytics/nested-above-avg-salary', async (_req, res) => {
     try {
