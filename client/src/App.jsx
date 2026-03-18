@@ -390,6 +390,33 @@ function App() {
         }
     }
 
+    const [nestedAboveAvg, setNestedAboveAvg] = useState([]);
+    const [nestedAboveAvgLoading, setNestedAboveAvgLoading] = useState(false);
+    const [nestedAboveAvgError, setNestedAboveAvgError] = useState(null);
+
+    async function fetchNestedAboveAvg() {
+        setNestedAboveAvgLoading(true);
+        setNestedAboveAvgError(null);
+        try {
+            const res = await fetch('/api/analytics/nested-above-avg-salary');
+            const data = await res.json();
+            if (data.success) {
+                setNestedAboveAvg((data.data || []).map((row, i) => ({
+                    key: i,
+                    role: row[0],
+                    staffCount: row[1],
+                    avgSalary: row[2] != null ? row[2] : '—',
+                })));
+            } else {
+                setNestedAboveAvgError(data.message || 'Query failed.');
+            }
+        } catch {
+            setNestedAboveAvgError('Server error.');
+        } finally {
+            setNestedAboveAvgLoading(false);
+        }
+    }
+
     // all the items in the analytics tab -> group by, having, nested, and division.
     const analyticsTab = (
         <Space orientation="vertical" size={20} style={{ width: '100%' }}>
@@ -486,16 +513,40 @@ function App() {
                         </Card>
                     </Col>
 
-                    <Col xs={24} sm={12} xl={6}>
+                    <Col xs={24} xl={12} style={{ display: 'flex', flexDirection: 'column' }}>
                         <Card
-                            title="Nested"
-                            style={{ borderRadius: 14 }}
+                            title="Nested Aggregation - Roles Above Avg Salary"
+                            style={{ borderRadius: 14, height: '100%' }}
                             bodyStyle={{ padding: 20 }}
                         >
-                            <Placeholder
-                                title="Nested query placeholder"
-                                description="Subquery-based views and reports can be placed here."
-                            />
+                            <Space direction="vertical" style={{ width: '100%' }}>
+                                <Text type="secondary">
+                                    Roles whose average salary exceeds the overall average salary
+                                    across all staff (nested aggregation with GROUP BY).
+                                </Text>
+                                <Button
+                                    type="primary"
+                                    block
+                                    loading={nestedAboveAvgLoading}
+                                    onClick={fetchNestedAboveAvg}
+                                >
+                                    Run Query
+                                </Button>
+                                {nestedAboveAvgError && (
+                                    <Alert type="error" showIcon message={nestedAboveAvgError} />
+                                )}
+                                {nestedAboveAvg.length > 0 && (
+                                    <QueryResultTable
+                                        columns={[
+                                            { title: 'Role', dataIndex: 'role', key: 'role' },
+                                            { title: '# Staff', dataIndex: 'staffCount', key: 'staffCount' },
+                                            { title: 'Avg Salary', dataIndex: 'avgSalary', key: 'avgSalary' },
+                                        ]}
+                                        data={nestedAboveAvg}
+                                        emptyMessage="No roles above the average salary."
+                                    />
+                                )}
+                            </Space>
                         </Card>
                     </Col>
 

@@ -304,7 +304,7 @@ async function fetchVolunteersByShiftType(shiftType) {
     }).catch(() => []);
 }
 
-// Query 7: GROUP BY — salary stats per role
+// Query 7: GROUP BY - salary stats per role
 async function fetchSalaryByRole() {
     return await withOracleDB(async (connection) => {
         const result = await connection.execute(`
@@ -321,7 +321,7 @@ async function fetchSalaryByRole() {
     }).catch(() => []);
 }
 
-// Query 8: HAVING — roles with at least minCount staff members
+// Query 8: HAVING - roles with at least minCount staff members
 async function fetchRolesWithMinStaff(minCount) {
     return await withOracleDB(async (connection) => {
         const result = await connection.execute(`
@@ -333,6 +333,25 @@ async function fetchRolesWithMinStaff(minCount) {
             HAVING COUNT(*) >= :minCount
             ORDER BY COUNT(*) DESC
         `, [Number(minCount)]);
+        return result.rows;
+    }).catch(() => []);
+}
+
+// Query 9: Nested Aggregation with GROUP BY - roles whose avg salary exceeds the overall avg salary
+async function fetchRolesAboveAvgSalary() {
+    return await withOracleDB(async (connection) => {
+        const result = await connection.execute(`
+            SELECT s.Role,
+                   COUNT(*) AS StaffCount,
+                   ROUND(AVG(s.Salary), 2) AS AvgSalary
+            FROM StaffMember s
+            GROUP BY s.Role
+            HAVING AVG(s.Salary) > (
+                SELECT AVG(Salary)
+                FROM StaffMember
+            )
+            ORDER BY AVG(s.Salary) DESC
+        `);
         return result.rows;
     }).catch(() => []);
 }
@@ -357,4 +376,5 @@ module.exports = {
     fetchSalaryByRole,
     fetchRolesWithMinStaff,
     fetchVolunteersByShiftType,
+    fetchRolesAboveAvgSalary,
 };

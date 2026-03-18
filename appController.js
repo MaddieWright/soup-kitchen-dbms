@@ -162,7 +162,7 @@ router.get('/join/volunteers-by-shift', async (req, res) => {
     }
 });
 
-// Query 7: GROUP BY — salary stats per role
+// Query 7: GROUP BY - salary stats per role
 router.get('/analytics/salary-by-role', async (req, res) => {
     try {
         const rows = await appService.fetchSalaryByRole();
@@ -172,11 +172,21 @@ router.get('/analytics/salary-by-role', async (req, res) => {
     }
 });
 
-// Query 8: HAVING — roles with at least minCount staff members
+// Query 8: HAVING - roles with at least minCount staff members
 router.get('/analytics/roles-min-staff', async (req, res) => {
     const minCount = parseInt(req.query.minCount) || 1;
     try {
         const rows = await appService.fetchRolesWithMinStaff(minCount);
+        res.json({ success: true, data: rows });
+    } catch (err) {
+        res.status(500).json({ success: false, message: err.message });
+    }
+});
+
+// Query 9: Nested Aggregation with GROUP BY - roles whose avg salary exceeds the overall avg
+router.get('/analytics/nested-above-avg-salary', async (_req, res) => {
+    try {
+        const rows = await appService.fetchRolesAboveAvgSalary();
         res.json({ success: true, data: rows });
     } catch (err) {
         res.status(500).json({ success: false, message: err.message });
