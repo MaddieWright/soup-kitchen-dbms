@@ -147,6 +147,15 @@ router.delete('/staff/:id', async (req, res) => {
     }
 });
 
+router.get('/shift-types', async (_req, res) => {
+    try {
+        const types = await appService.fetchShiftTypes();
+        res.json({ success: true, data: types });
+    } catch (err) {
+        res.status(500).json({ success: false, message: err.message });
+    }
+});
+
 // Join: Volunteer + Works + Shift filtered by ShiftType
 router.get('/join/volunteers-by-shift', async (req, res) => {
     const { shiftType } = req.query;

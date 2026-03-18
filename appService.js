@@ -287,6 +287,15 @@ async function deleteStaffMember(volunteerID) {
     });
 }
 
+async function fetchShiftTypes() {
+    return await withOracleDB(async (connection) => {
+        const result = await connection.execute(
+            `SELECT DISTINCT ShiftType FROM Shift WHERE ShiftType IS NOT NULL ORDER BY ShiftType`
+        );
+        return result.rows.map(r => r[0]);
+    }).catch(() => []);
+}
+
 // Join: Volunteer + Works + Shift filtered by ShiftType (user input)
 async function fetchVolunteersByShiftType(shiftType) {
     return await withOracleDB(async (connection) => {
@@ -387,6 +396,7 @@ module.exports = {
     updateNameDemotable,
     countDemotable,
     fetchVolunteers,
+    fetchShiftTypes,
     insertVolunteer,
     updateVolunteer,
     deleteVolunteer,

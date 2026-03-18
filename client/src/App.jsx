@@ -6,10 +6,10 @@ import {
     Card,
     Col,
     Empty,
-    Input,
     InputNumber,
     Layout,
     Row,
+    Select,
     Space,
     Tabs,
     Tag,
@@ -94,8 +94,21 @@ function App() {
         }
     }
 
+    const [shiftTypes, setShiftTypes] = useState([]);
+
+    async function fetchShiftTypes() {
+        try {
+            const res = await fetch('/api/shift-types');
+            const data = await res.json();
+            if (data.success) setShiftTypes(data.data || []);
+        } catch {
+            // non-critical, leave empty
+        }
+    }
+
     useEffect(() => {
         fetchVolunteers();
+        fetchShiftTypes();
         checkDbConnection();
     }, []);
 
@@ -184,15 +197,15 @@ function App() {
     const [joinRan, setJoinRan] = useState(false);
 
     async function fetchVolunteersByShiftType() {
-        if (!shiftTypeInput.trim()) {
-            setJoinError('Please enter a shift type.');
+        if (!shiftTypeInput) {
+            setJoinError('Please select a shift type.');
             return;
         }
         setJoinLoading(true);
         setJoinError(null);
         setJoinRan(false);
         try {
-            const res = await fetch(`/api/join/volunteers-by-shift?shiftType=${encodeURIComponent(shiftTypeInput.trim())}`);
+            const res = await fetch(`/api/join/volunteers-by-shift?shiftType=${encodeURIComponent(shiftTypeInput)}`);
             const data = await res.json();
             if (data.success) {
                 const rows = (data.data || []).map((row, i) => ({
@@ -288,11 +301,12 @@ function App() {
                                     Find volunteers and the shifts they worked, filtered by shift type
                                     (joins Volunteer, Works, and Shift).
                                 </Text>
-                                <Input
-                                    placeholder='e.g. Lunch Service'
-                                    value={shiftTypeInput}
-                                    onChange={(e) => setShiftTypeInput(e.target.value)}
-                                    onPressEnter={fetchVolunteersByShiftType}
+                                <Select
+                                    placeholder="Select a shift type"
+                                    value={shiftTypeInput || undefined}
+                                    onChange={(val) => setShiftTypeInput(val)}
+                                    options={shiftTypes.map(t => ({ value: t, label: t }))}
+                                    style={{ width: '100%' }}
                                     allowClear
                                 />
                             </div>
@@ -323,7 +337,7 @@ function App() {
                         <Text type="secondary" style={{ fontSize: 12 }}>
                             {joinRan
                                 ? 'Showing results from the last query run above.'
-                                : 'Showing all volunteers by default — run a query above to filter results.'}
+                                : 'Showing all volunteers by default - run a query above to filter results.'}
                         </Text>
                     }
                     style={{ borderRadius: 14, marginTop: 8 }}
