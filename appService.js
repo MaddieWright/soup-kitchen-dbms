@@ -357,7 +357,7 @@ async function fetchVolunteersAllShiftTypes() {
             ORDER BY v.FullName
         `);
         return result.rows;
-    }).catch(() => []);
+    });
 }
 
 // Query 9: Nested Aggregation with GROUP BY - roles whose avg salary exceeds the overall avg salary

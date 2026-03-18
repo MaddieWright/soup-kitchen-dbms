@@ -5,6 +5,7 @@ import {
     Badge,
     Card,
     Col,
+    Empty,
     Input,
     InputNumber,
     Layout,
@@ -93,9 +94,6 @@ function App() {
         }
     }
 
-
-
-
     useEffect(() => {
         fetchVolunteers();
         checkDbConnection();
@@ -140,7 +138,7 @@ function App() {
                                     Insert
                                 </span>
                             }
-                            style={{ borderRadius: 14 }}
+                            style={{ borderRadius: 14, minHeight: 200 }}
                         >
                             <DynamicInsertForm />
                         </Card>
@@ -154,7 +152,7 @@ function App() {
                                     Update
                                 </span>
                             }
-                            style={{ borderRadius: 14 }}
+                            style={{ borderRadius: 14, minHeight: 200 }}
                         >
                             <DynamicUpdatePanel />
                         </Card>
@@ -168,7 +166,7 @@ function App() {
                                     Delete
                                 </span>
                             }
-                            style={{ borderRadius: 14 }}
+                            style={{ borderRadius: 14, minHeight: 200 }}
                         >
                             <DynamicDeletePanel />
                         </Card>
@@ -238,7 +236,7 @@ function App() {
                 description="Display and filter records in simple, user-friendly views."
             >
                 <Row gutter={[16, 16]}>
-                    <Col xs={24} xl={8}>
+                    <Col xs={24} xl={8} style={{ display: 'flex' }}>
                         <Card
                             title={
                                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
@@ -246,8 +244,8 @@ function App() {
                                     Selection
                                 </span>
                             }
-                            style={{ borderRadius: 14 }}
-                            bodyStyle={{ padding: 20 }}
+                            style={{ borderRadius: 14, width: '100%' }}
+                            styles={{ body: { padding: 20 } }}
                         >
                             <Placeholder
                                 title="Selection placeholder"
@@ -256,7 +254,7 @@ function App() {
                         </Card>
                     </Col>
 
-                    <Col xs={24} xl={8}>
+                    <Col xs={24} xl={8} style={{ display: 'flex' }}>
                         <Card
                             title={
                                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
@@ -264,8 +262,8 @@ function App() {
                                     Projection
                                 </span>
                             }
-                            style={{ borderRadius: 14 }}
-                            bodyStyle={{ padding: 20 }}
+                            style={{ borderRadius: 14, width: '100%' }}
+                            styles={{ body: { padding: 20 } }}
                         >
                             <Placeholder
                                 title="Projection placeholder"
@@ -274,7 +272,7 @@ function App() {
                         </Card>
                     </Col>
 
-                    <Col xs={24} xl={8}>
+                    <Col xs={24} xl={8} style={{ display: 'flex' }}>
                         <Card
                             title={
                                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
@@ -282,11 +280,11 @@ function App() {
                                     Join
                                 </span>
                             }
-                            style={{ borderRadius: 14 }}
-                            bodyStyle={{ padding: 20 }}
+                            style={{ borderRadius: 14, width: '100%', height: '100%', display: 'flex', flexDirection: 'column' }}
+                            styles={{ body: { padding: 20, display: 'flex', flexDirection: 'column', flex: 1 } }}
                         >
-                            <Space direction="vertical" style={{ width: '100%' }}>
-                                <Text type="secondary">
+                            <div style={{ flex: 1 }}>
+                                <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
                                     Find volunteers and the shifts they worked, filtered by shift type
                                     (joins Volunteer, Works, and Shift).
                                 </Text>
@@ -297,17 +295,19 @@ function App() {
                                     onPressEnter={fetchVolunteersByShiftType}
                                     allowClear
                                 />
-                                <Button
-                                    type="primary"
-                                    block
-                                    loading={joinLoading}
-                                    onClick={fetchVolunteersByShiftType}
-                                >
-                                    Run Query
-                                </Button>
+                            </div>
+                            <div style={{ minHeight: 40, marginTop: 8, marginBottom: 8 }}>
                                 {joinError && <Alert type="error" showIcon message={joinError} />}
-                                {joinRan && <Text type="success">Results updated in the table below.</Text>}
-                            </Space>
+                                {joinRan && !joinError && <Text type="success">Results updated in the table below.</Text>}
+                            </div>
+                            <Button
+                                type="primary"
+                                block
+                                loading={joinLoading}
+                                onClick={fetchVolunteersByShiftType}
+                            >
+                                Run Query
+                            </Button>
                         </Card>
                     </Col>
                 </Row>
@@ -316,11 +316,18 @@ function App() {
                     title={
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                             <TableOutlined />
-                            Query Results
+                            {joinRan ? 'Query Results' : 'All Volunteers'}
                         </span>
                     }
+                    extra={
+                        <Text type="secondary" style={{ fontSize: 12 }}>
+                            {joinRan
+                                ? 'Showing results from the last query run above.'
+                                : 'Showing all volunteers by default — run a query above to filter results.'}
+                        </Text>
+                    }
                     style={{ borderRadius: 14, marginTop: 8 }}
-                    bodyStyle={{ padding: 20 }}
+                    styles={{ body: { padding: 20 } }}
                 >
                     <QueryResultTable
                         columns={queryResultColumns}
@@ -333,7 +340,9 @@ function App() {
         </Space>
     );
 
-    const [salaryByRole, setSalaryByRole] = useState([]);
+    // Shared analytics results panel state
+    const [analyticsResult, setAnalyticsResult] = useState(null); // null = no query run yet
+
     const [salaryByRoleLoading, setSalaryByRoleLoading] = useState(false);
     const [salaryByRoleError, setSalaryByRoleError] = useState(null);
 
@@ -344,14 +353,26 @@ function App() {
             const res = await fetch('/api/analytics/salary-by-role');
             const data = await res.json();
             if (data.success) {
-                setSalaryByRole((data.data || []).map((row, i) => ({
-                    key: i,
-                    role: row[0],
-                    staffCount: row[1],
-                    avgSalary: row[2] != null ? row[2] : '—',
-                    minSalary: row[3] != null ? row[3] : '—',
-                    maxSalary: row[4] != null ? row[4] : '—',
-                })));
+                setAnalyticsResult({
+                    label: 'Group By - Salary Stats by Role',
+                    columns: [
+                        { title: 'Role', dataIndex: 'role', key: 'role' },
+                        { title: '# Staff', dataIndex: 'staffCount', key: 'staffCount' },
+                        { title: 'Avg Salary', dataIndex: 'avgSalary', key: 'avgSalary' },
+                        { title: 'Min', dataIndex: 'minSalary', key: 'minSalary' },
+                        { title: 'Max', dataIndex: 'maxSalary', key: 'maxSalary' },
+                    ],
+                    rows: (data.data || []).map((row, i) => ({
+                        key: i,
+                        role: row[0],
+                        staffCount: row[1],
+                        avgSalary: row[2] != null ? row[2] : '—',
+                        minSalary: row[3] != null ? row[3] : '—',
+                        maxSalary: row[4] != null ? row[4] : '—',
+                    })),
+                    emptyMessage: 'No staff members found.',
+                    scroll: { x: true },
+                });
             } else {
                 setSalaryByRoleError(data.message || 'Query failed.');
             }
@@ -363,7 +384,6 @@ function App() {
     }
 
     const [minStaffCount, setMinStaffCount] = useState(1);
-    const [rolesMinStaff, setRolesMinStaff] = useState([]);
     const [rolesMinStaffLoading, setRolesMinStaffLoading] = useState(false);
     const [rolesMinStaffError, setRolesMinStaffError] = useState(null);
 
@@ -374,12 +394,21 @@ function App() {
             const res = await fetch(`/api/analytics/roles-min-staff?minCount=${minStaffCount}`);
             const data = await res.json();
             if (data.success) {
-                setRolesMinStaff((data.data || []).map((row, i) => ({
-                    key: i,
-                    role: row[0],
-                    staffCount: row[1],
-                    avgSalary: row[2] != null ? row[2] : '—',
-                })));
+                setAnalyticsResult({
+                    label: `Having - Roles with At Least ${minStaffCount} Staff`,
+                    columns: [
+                        { title: 'Role', dataIndex: 'role', key: 'role' },
+                        { title: '# Staff', dataIndex: 'staffCount', key: 'staffCount' },
+                        { title: 'Avg Salary', dataIndex: 'avgSalary', key: 'avgSalary' },
+                    ],
+                    rows: (data.data || []).map((row, i) => ({
+                        key: i,
+                        role: row[0],
+                        staffCount: row[1],
+                        avgSalary: row[2] != null ? row[2] : '—',
+                    })),
+                    emptyMessage: 'No roles match this filter.',
+                });
             } else {
                 setRolesMinStaffError(data.message || 'Query failed.');
             }
@@ -390,33 +419,6 @@ function App() {
         }
     }
 
-    const [divisionResults, setDivisionResults] = useState([]);
-    const [divisionLoading, setDivisionLoading] = useState(false);
-    const [divisionError, setDivisionError] = useState(null);
-
-    async function fetchDivisionAllShiftTypes() {
-        setDivisionLoading(true);
-        setDivisionError(null);
-        try {
-            const res = await fetch('/api/analytics/division-all-shift-types');
-            const data = await res.json();
-            if (data.success) {
-                setDivisionResults((data.data || []).map((row, i) => ({
-                    key: i,
-                    volunteerID: row[0],
-                    fullName: row[1],
-                })));
-            } else {
-                setDivisionError(data.message || 'Query failed.');
-            }
-        } catch {
-            setDivisionError('Server error.');
-        } finally {
-            setDivisionLoading(false);
-        }
-    }
-
-    const [nestedAboveAvg, setNestedAboveAvg] = useState([]);
     const [nestedAboveAvgLoading, setNestedAboveAvgLoading] = useState(false);
     const [nestedAboveAvgError, setNestedAboveAvgError] = useState(null);
 
@@ -427,12 +429,21 @@ function App() {
             const res = await fetch('/api/analytics/nested-above-avg-salary');
             const data = await res.json();
             if (data.success) {
-                setNestedAboveAvg((data.data || []).map((row, i) => ({
-                    key: i,
-                    role: row[0],
-                    staffCount: row[1],
-                    avgSalary: row[2] != null ? row[2] : '—',
-                })));
+                setAnalyticsResult({
+                    label: 'Nested Aggregation - Roles Above Overall Avg Salary',
+                    columns: [
+                        { title: 'Role', dataIndex: 'role', key: 'role' },
+                        { title: '# Staff', dataIndex: 'staffCount', key: 'staffCount' },
+                        { title: 'Avg Salary', dataIndex: 'avgSalary', key: 'avgSalary' },
+                    ],
+                    rows: (data.data || []).map((row, i) => ({
+                        key: i,
+                        role: row[0],
+                        staffCount: row[1],
+                        avgSalary: row[2] != null ? row[2] : '—',
+                    })),
+                    emptyMessage: 'No roles above the average salary.',
+                });
             } else {
                 setNestedAboveAvgError(data.message || 'Query failed.');
             }
@@ -443,175 +454,164 @@ function App() {
         }
     }
 
+    const [divisionLoading, setDivisionLoading] = useState(false);
+    const [divisionError, setDivisionError] = useState(null);
+
+    async function fetchDivisionAllShiftTypes() {
+        setDivisionLoading(true);
+        setDivisionError(null);
+        try {
+            const res = await fetch('/api/analytics/division-all-shift-types');
+            const data = await res.json();
+            if (data.success) {
+                setAnalyticsResult({
+                    label: 'Division - Volunteers Who Worked Every Shift Type',
+                    columns: [
+                        { title: 'Volunteer ID', dataIndex: 'volunteerID', key: 'volunteerID' },
+                        { title: 'Name', dataIndex: 'fullName', key: 'fullName' },
+                    ],
+                    rows: (data.data || []).map((row, i) => ({
+                        key: i,
+                        volunteerID: row[0],
+                        fullName: row[1],
+                    })),
+                    emptyMessage: 'No volunteers have worked every shift type.',
+                });
+            } else {
+                setDivisionError(data.message || 'Query failed.');
+            }
+        } catch {
+            setDivisionError('Server error.');
+        } finally {
+            setDivisionLoading(false);
+        }
+    }
+
     // all the items in the analytics tab -> group by, having, nested, and division.
     const analyticsTab = (
         <Space orientation="vertical" size={20} style={{ width: '100%' }}>
             <PageSection
                 title="Advanced Analytics"
-                description="More advanced query features for aggregation and relationship-based results."
+                description="Select a query type, configure any inputs, then run it. Results appear in the panel below."
             >
-                <Row gutter={[16, 16]} align="stretch">
-                    <Col xs={24} xl={12} style={{ display: 'flex', flexDirection: 'column' }}>
+                {/* Query selector cards — compact, no inline results */}
+                <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
+                    <Col xs={24} sm={12} xl={6} style={{ display: 'flex' }}>
                         <Card
-                            title="Group By - Salary by Role"
-                            style={{ borderRadius: 14, height: '100%' }}
-                            bodyStyle={{ padding: 20 }}
+                            title="Group By"
+                            style={{ borderRadius: 14, width: '100%', height: '100%', display: 'flex', flexDirection: 'column' }}
+                            styles={{ body: { padding: 16, display: 'flex', flexDirection: 'column', flex: 1 } }}
                         >
-                            <Space direction="vertical" style={{ width: '100%' }}>
-                                <Text type="secondary">
-                                    Shows staff count and salary stats (avg, min, max) grouped by role.
-                                </Text>
-                                <div style={{ height: 32 }} />
-                                <Button
-                                    type="primary"
-                                    block
-                                    loading={salaryByRoleLoading}
-                                    onClick={fetchSalaryByRole}
-                                >
-                                    Run Query
-                                </Button>
-                                {salaryByRoleError && (
-                                    <Alert type="error" showIcon message={salaryByRoleError} />
-                                )}
-                                {salaryByRole.length > 0 && (
-                                    <QueryResultTable
-                                        columns={[
-                                            { title: 'Role', dataIndex: 'role', key: 'role' },
-                                            { title: '# Staff', dataIndex: 'staffCount', key: 'staffCount' },
-                                            { title: 'Avg Salary', dataIndex: 'avgSalary', key: 'avgSalary' },
-                                            { title: 'Min', dataIndex: 'minSalary', key: 'minSalary' },
-                                            { title: 'Max', dataIndex: 'maxSalary', key: 'maxSalary' },
-                                        ]}
-                                        data={salaryByRole}
-                                        emptyMessage="No staff members found."
-                                        scroll={{ x: true }}
-                                    />
-                                )}
-                            </Space>
+                            <Text type="secondary" style={{ display: 'block', fontSize: 12, flex: 1 }}>
+                                Salary stats (avg, min, max) for each staff role.
+                            </Text>
+                            <div style={{ minHeight: 40, marginBottom: 8 }}>
+                                {salaryByRoleError && <Alert type="error" showIcon message={salaryByRoleError} />}
+                            </div>
+                            <Button type="primary" block loading={salaryByRoleLoading} onClick={fetchSalaryByRole}>
+                                Run Query
+                            </Button>
                         </Card>
                     </Col>
 
-                    <Col xs={24} xl={12} style={{ display: 'flex', flexDirection: 'column' }}>
+                    <Col xs={24} sm={12} xl={6} style={{ display: 'flex' }}>
                         <Card
-                            title="Having - Roles with Min Staff"
-                            style={{ borderRadius: 14, height: '100%' }}
-                            bodyStyle={{ padding: 20 }}
+                            title="Having"
+                            style={{ borderRadius: 14, width: '100%', height: '100%', display: 'flex', flexDirection: 'column' }}
+                            styles={{ body: { padding: 16, display: 'flex', flexDirection: 'column', flex: 1 } }}
                         >
-                            <Space direction="vertical" style={{ width: '100%' }}>
-                                <Text type="secondary">
-                                    Filters roles that have at least N staff members.
+                            <div style={{ flex: 1 }}>
+                                <Text type="secondary" style={{ display: 'block', fontSize: 12, marginBottom: 8 }}>
+                                    Roles that have at least N staff members.
                                 </Text>
                                 <Space>
-                                    <Text>Min staff:</Text>
+                                    <Text style={{ fontSize: 12 }}>Min staff:</Text>
                                     <InputNumber
                                         min={1}
                                         value={minStaffCount}
                                         onChange={(val) => setMinStaffCount(val || 1)}
-                                        style={{ width: 80 }}
+                                        style={{ width: 64 }}
+                                        size="small"
                                     />
                                 </Space>
-                                <Button
-                                    type="primary"
-                                    block
-                                    loading={rolesMinStaffLoading}
-                                    onClick={fetchRolesMinStaff}
-                                >
-                                    Run Query
-                                </Button>
-                                {rolesMinStaffError && (
-                                    <Alert type="error" showIcon message={rolesMinStaffError} />
-                                )}
-                                {rolesMinStaff.length > 0 && (
-                                    <QueryResultTable
-                                        columns={[
-                                            { title: 'Role', dataIndex: 'role', key: 'role' },
-                                            { title: '# Staff', dataIndex: 'staffCount', key: 'staffCount' },
-                                            { title: 'Avg Salary', dataIndex: 'avgSalary', key: 'avgSalary' },
-                                        ]}
-                                        data={rolesMinStaff}
-                                        emptyMessage="No roles match this filter."
-                                    />
-                                )}
-                                {rolesMinStaff.length === 0 && !rolesMinStaffLoading && !rolesMinStaffError && rolesMinStaffError !== null && (
-                                    <Text type="secondary">No roles match this filter.</Text>
-                                )}
-                            </Space>
+                            </div>
+                            <div style={{ minHeight: 40, marginBottom: 8 }}>
+                                {rolesMinStaffError && <Alert type="error" showIcon message={rolesMinStaffError} />}
+                            </div>
+                            <Button type="primary" block loading={rolesMinStaffLoading} onClick={fetchRolesMinStaff}>
+                                Run Query
+                            </Button>
                         </Card>
                     </Col>
 
-                    <Col xs={24} xl={12} style={{ display: 'flex', flexDirection: 'column' }}>
+                    <Col xs={24} sm={12} xl={6} style={{ display: 'flex' }}>
                         <Card
-                            title="Nested Aggregation - Roles Above Avg Salary"
-                            style={{ borderRadius: 14, height: '100%' }}
-                            bodyStyle={{ padding: 20 }}
+                            title="Nested Aggregation"
+                            style={{ borderRadius: 14, width: '100%', height: '100%', display: 'flex', flexDirection: 'column' }}
+                            styles={{ body: { padding: 16, display: 'flex', flexDirection: 'column', flex: 1 } }}
                         >
-                            <Space direction="vertical" style={{ width: '100%' }}>
-                                <Text type="secondary">
-                                    Roles whose average salary exceeds the overall average salary
-                                    across all staff (nested aggregation with GROUP BY).
-                                </Text>
-                                <Button
-                                    type="primary"
-                                    block
-                                    loading={nestedAboveAvgLoading}
-                                    onClick={fetchNestedAboveAvg}
-                                >
-                                    Run Query
-                                </Button>
-                                {nestedAboveAvgError && (
-                                    <Alert type="error" showIcon message={nestedAboveAvgError} />
-                                )}
-                                {nestedAboveAvg.length > 0 && (
-                                    <QueryResultTable
-                                        columns={[
-                                            { title: 'Role', dataIndex: 'role', key: 'role' },
-                                            { title: '# Staff', dataIndex: 'staffCount', key: 'staffCount' },
-                                            { title: 'Avg Salary', dataIndex: 'avgSalary', key: 'avgSalary' },
-                                        ]}
-                                        data={nestedAboveAvg}
-                                        emptyMessage="No roles above the average salary."
-                                    />
-                                )}
-                            </Space>
+                            <Text type="secondary" style={{ display: 'block', fontSize: 12, flex: 1 }}>
+                                Roles whose avg salary exceeds the overall avg across all staff.
+                            </Text>
+                            <div style={{ minHeight: 40, marginBottom: 8 }}>
+                                {nestedAboveAvgError && <Alert type="error" showIcon message={nestedAboveAvgError} />}
+                            </div>
+                            <Button type="primary" block loading={nestedAboveAvgLoading} onClick={fetchNestedAboveAvg}>
+                                Run Query
+                            </Button>
                         </Card>
                     </Col>
 
-                    <Col xs={24} xl={12} style={{ display: 'flex', flexDirection: 'column' }}>
+                    <Col xs={24} sm={12} xl={6} style={{ display: 'flex' }}>
                         <Card
-                            title="Division - Volunteers Who Worked Every Shift Type"
-                            style={{ borderRadius: 14, height: '100%' }}
-                            bodyStyle={{ padding: 20 }}
+                            title="Division"
+                            style={{ borderRadius: 14, width: '100%', height: '100%', display: 'flex', flexDirection: 'column' }}
+                            styles={{ body: { padding: 16, display: 'flex', flexDirection: 'column', flex: 1 } }}
                         >
-                            <Space direction="vertical" style={{ width: '100%' }}>
-                                <Text type="secondary">
-                                    Volunteers who have worked at least one shift of every shift type
-                                    that exists in the system.
-                                </Text>
-                                <Button
-                                    type="primary"
-                                    block
-                                    loading={divisionLoading}
-                                    onClick={fetchDivisionAllShiftTypes}
-                                >
-                                    Run Query
-                                </Button>
-                                {divisionError && (
-                                    <Alert type="error" showIcon message={divisionError} />
-                                )}
-                                {divisionResults.length > 0 && (
-                                    <QueryResultTable
-                                        columns={[
-                                            { title: 'Volunteer ID', dataIndex: 'volunteerID', key: 'volunteerID' },
-                                            { title: 'Name', dataIndex: 'fullName', key: 'fullName' },
-                                        ]}
-                                        data={divisionResults}
-                                        emptyMessage="No volunteers have worked every shift type."
-                                    />
-                                )}
-                            </Space>
+                            <Text type="secondary" style={{ display: 'block', fontSize: 12, flex: 1 }}>
+                                Volunteers who have worked every shift type in the system.
+                            </Text>
+                            <div style={{ minHeight: 40, marginBottom: 8 }}>
+                                {divisionError && <Alert type="error" showIcon message={divisionError} />}
+                            </div>
+                            <Button type="primary" block loading={divisionLoading} onClick={fetchDivisionAllShiftTypes}>
+                                Run Query
+                            </Button>
                         </Card>
                     </Col>
                 </Row>
+
+                {/* Shared results panel */}
+                <Card
+                    title={
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                            <TableOutlined />
+                            {analyticsResult ? `Results: ${analyticsResult.label}` : 'Query Results'}
+                        </span>
+                    }
+                    style={{ borderRadius: 14 }}
+                    styles={{ body: { padding: 20 } }}
+                >
+                    {analyticsResult ? (
+                        analyticsResult.rows.length === 0 ? (
+                            <Alert
+                                type="info"
+                                showIcon
+                                message="No results"
+                                description={analyticsResult.emptyMessage}
+                            />
+                        ) : (
+                            <QueryResultTable
+                                columns={analyticsResult.columns}
+                                data={analyticsResult.rows}
+                                emptyMessage={analyticsResult.emptyMessage}
+                                scroll={analyticsResult.scroll}
+                            />
+                        )
+                    ) : (
+                        <Empty description="Run a query above to see results here." />
+                    )}
+                </Card>
             </PageSection>
         </Space>
     );
@@ -644,7 +644,7 @@ function App() {
                                 borderRadius: 16,
                                 boxShadow: '0 6px 18px rgba(0,0,0,0.04)',
                             }}
-                            bodyStyle={{ padding: 20 }}
+                            styles={{ body: { padding: 20 } }}
                         >
                             <Row gutter={[16, 16]} align="middle" justify="space-between">
                                 <Col xs={24} md={16}>
@@ -678,7 +678,7 @@ function App() {
                                 borderRadius: 16,
                                 boxShadow: '0 6px 18px rgba(0,0,0,0.04)',
                             }}
-                            bodyStyle={{ padding: 20 }}
+                            styles={{ body: { padding: 20 } }}
                         >
                             <Tabs
                                 defaultActiveKey="manage"
