@@ -1,440 +1,741 @@
 // main page for app 
 import { useEffect, useState } from 'react';
 import {
-  App as AntApp,
-  Badge,
-  Card,
-  Col,
-  Layout,
-  Row,
-  Space,
-  Tabs,
-  Tag,
-  Typography,
-  Button,
+    App as AntApp,
+    Badge,
+    Card,
+    Col,
+    Empty,
+    InputNumber,
+    Layout,
+    Row,
+    Select,
+    Space,
+    Tabs,
+    Tag,
+    Typography,
+    Button,
+    Alert,
 } from 'antd';
 import {
-  BarChartOutlined,
-  DatabaseOutlined,
-  DeleteOutlined,
-  EditOutlined,
-  FilterOutlined,
-  PartitionOutlined,
-  PlusCircleOutlined,
-  TableOutlined,
+    BarChartOutlined,
+    DatabaseOutlined,
+    DeleteOutlined,
+    EditOutlined,
+    FilterOutlined,
+    PartitionOutlined,
+    PlusCircleOutlined,
+    TableOutlined,
 } from '@ant-design/icons';
 
 import PageSection from './components/PageSection';
 import Placeholder from './components/Placeholder';
 import QueryResultTable from './components/QueryResultTable';
+import DynamicInsertForm from './components/DynamicInsertForm';
+import DynamicDeletePanel from './components/DynamicDeletePanel';
+import DynamicUpdatePanel from './components/DynamicUpdatePanel';
 
 const { Header, Content } = Layout;
 const { Title, Text } = Typography;
 
 function App() {
-  const [dbStatus, setDbStatus] = useState('Checking...');
-  const [dbConnected, setDbConnected] = useState(false);
+    const [dbStatus, setDbStatus] = useState('Checking...');
+    const [dbConnected, setDbConnected] = useState(false);
 
-  async function checkDbConnection() {
-    try {
-      const response = await fetch('/api/check-db-connection');
-      const data = await response.json();
+    async function checkDbConnection() {
+        try {
+            const response = await fetch('/api/check-db-connection');
+            const data = await response.json();
 
-      setDbStatus(data.message || 'connected');
-      setDbConnected(!!data.success);
-    } catch (error) {
-      setDbStatus('error');
-      setDbConnected(false);
+            setDbStatus(data.message || 'connected');
+            setDbConnected(!!data.success);
+        } catch (error) {
+            setDbStatus('error');
+            setDbConnected(false);
+        }
     }
-  }
 
-  const [volunteers, setVolunteers] = useState([]);
+    const volunteerColumns = [
+        { title: 'Volunteer ID', dataIndex: 'volunteerId', key: 'volunteerId' },
+        { title: 'Full Name', dataIndex: 'fullName', key: 'fullName' },
+        { title: 'Phone', dataIndex: 'phone', key: 'phone' },
+        { title: 'Date Joined', dataIndex: 'dateJoined', key: 'dateJoined' },
+    ];
 
-  async function fetchVolunteers() {
-  try {
-    const response = await fetch('/api/volunteers');
-    const data = await response.json();
+    const [queryResultColumns, setQueryResultColumns] = useState(volunteerColumns);
+    const [queryResultData, setQueryResultData] = useState([]);
+    const [queryResultEmpty, setQueryResultEmpty] = useState('No volunteers found.');
+    const [queryResultScroll, setQueryResultScroll] = useState(undefined);
 
-    if (data.success) {
-      const normalizedRows = (data.data || []).map((row, index) => ({
-        key: index,
-        volunteerId: row[0],
-        fullName: row[1],
-        phone: row[2],
-        dateJoined: row[3],
-      }));
+    async function fetchVolunteers() {
+        try {
+            const response = await fetch('/api/volunteers');
+            const data = await response.json();
 
-      setVolunteers(normalizedRows);
-      print(volunteers)
-    } else {
-      setVolunteers([]);
+            if (data.success) {
+                const normalizedRows = (data.data || []).map((row, index) => ({
+                    key: index,
+                    volunteerId: row[0],
+                    fullName: row[1],
+                    phone: row[2],
+                    dateJoined: row[3],
+                }));
+
+                setQueryResultColumns(volunteerColumns);
+                setQueryResultData(normalizedRows);
+                setQueryResultEmpty('No volunteers found.');
+                setQueryResultScroll(undefined);
+            } else {
+                setQueryResultData([]);
+            }
+        } catch (error) {
+            console.error('Failed to fetch volunteers:', error);
+            setQueryResultData([]);
+        }
     }
-  } catch (error) {
-    console.error('Failed to fetch volunteers:', error);
-    setVolunteers([]);
-  }
-}
 
+    const [shiftTypes, setShiftTypes] = useState([]);
 
+    async function fetchShiftTypes() {
+        try {
+            const res = await fetch('/api/shift-types');
+            const data = await res.json();
+            if (data.success) setShiftTypes(data.data || []);
+        } catch {
+            // non-critical, leave empty
+        }
+    }
 
+    useEffect(() => {
+        fetchVolunteers();
+        fetchShiftTypes();
+        checkDbConnection();
+    }, []);
 
-  useEffect(() => {
-    fetchVolunteers();
-    checkDbConnection();
-  }, []);
+    const demoColumns = [
+        {
+            title: 'Column A',
+            dataIndex: 'colA',
+            key: 'colA',
+        },
+        {
+            title: 'Column B',
+            dataIndex: 'colB',
+            key: 'colB',
+        },
+    ];
 
-  const demoColumns = [
-    {
-      title: 'Column A',
-      dataIndex: 'colA',
-      key: 'colA',
-    },
-    {
-      title: 'Column B',
-      dataIndex: 'colB',
-      key: 'colB',
-    },
-  ];
+    const tabLabelStyle = {
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 8,
+    };
 
-  const tabLabelStyle = {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: 8,
-  };
-  
-  // all the items in the manage tab -> insert, update and delete. 
-  
-  // note that all the components follow the structure of being in a card and then have the placeholder in the card. 
-  // i think that when making the actual forms it will be good to follow the same structure to make things clean. 
-  // i also chose to group these kinda arbitrarily so feel free to change groupings if it makes more sense 
-  const manageTab = (
-    <Space orientation="vertical" size={20} style={{ width: '100%' }}>
-      <PageSection
-        title="Manage Records"
-        description="Create, edit, and remove records from the system."
-      >
-        <Row gutter={[16, 16]}>
-          <Col xs={24} lg={8}>
-            <Card
-              title={
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                  <PlusCircleOutlined />
-                  Insert
-                </span>
-              }
-              style={{ borderRadius: 14 }}
-              bodyStyle={{ padding: 20 }}
+    // all the items in the manage tab -> insert, update and delete. 
+
+    // note that all the components follow the structure of being in a card and then have the placeholder in the card. 
+    // i think that when making the actual forms it will be good to follow the same structure to make things clean. 
+    // i also chose to group these kinda arbitrarily so feel free to change groupings if it makes more sense 
+    const manageTab = (
+        <Space orientation="vertical" size={20} style={{ width: '100%' }}>
+            <PageSection
+                title="Manage Records"
+                description="Create, edit, and remove records from the system."
             >
-              <Placeholder
-                title="Insert page placeholder"
-                description="Add form inputs, modal triggers, and a reusable results table here later."
-              />
-            </Card>
-          </Col>
+                <Row gutter={[16, 16]}>
+                    <Col xs={24} lg={8}>
+                        <Card
+                            title={
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                                    <PlusCircleOutlined />
+                                    Insert
+                                </span>
+                            }
+                            style={{ borderRadius: 14, minHeight: 200 }}
+                        >
+                            <DynamicInsertForm />
+                        </Card>
+                    </Col>
 
-          <Col xs={24} lg={8}>
-            <Card
-              title={
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                  <EditOutlined />
-                  Update
-                </span>
-              }
-              style={{ borderRadius: 14 }}
-              bodyStyle={{ padding: 20 }}
+                    <Col xs={24} lg={8}>
+                        <Card
+                            title={
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                                    <EditOutlined />
+                                    Update
+                                </span>
+                            }
+                            style={{ borderRadius: 14, minHeight: 200 }}
+                        >
+                            <DynamicUpdatePanel />
+                        </Card>
+                    </Col>
+
+                    <Col xs={24} lg={8}>
+                        <Card
+                            title={
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                                    <DeleteOutlined />
+                                    Delete
+                                </span>
+                            }
+                            style={{ borderRadius: 14, minHeight: 200 }}
+                        >
+                            <DynamicDeletePanel />
+                        </Card>
+                    </Col>
+                </Row>
+            </PageSection>
+        </Space>
+    );
+
+
+    // Join: Volunteer + Works + Shift by ShiftType
+    const [shiftTypeInput, setShiftTypeInput] = useState('');
+    const [joinLoading, setJoinLoading] = useState(false);
+    const [joinError, setJoinError] = useState(null);
+    const [joinRan, setJoinRan] = useState(false);
+
+    async function fetchVolunteersByShiftType() {
+        if (!shiftTypeInput) {
+            setJoinError('Please select a shift type.');
+            return;
+        }
+        setJoinLoading(true);
+        setJoinError(null);
+        setJoinRan(false);
+        try {
+            const res = await fetch(`/api/join/volunteers-by-shift?shiftType=${encodeURIComponent(shiftTypeInput)}`);
+            const data = await res.json();
+            if (data.success) {
+                const rows = (data.data || []).map((row, i) => ({
+                    key: i,
+                    volunteerID: row[0],
+                    fullName: row[1],
+                    phone: row[2],
+                    shiftID: row[3],
+                    startDate: row[4],
+                    shiftType: row[5],
+                    location: row[6],
+                }));
+                setJoinRan(true);
+                setQueryResultColumns([
+                    { title: 'Volunteer ID', dataIndex: 'volunteerID', key: 'volunteerID' },
+                    { title: 'Name', dataIndex: 'fullName', key: 'fullName' },
+                    { title: 'Phone', dataIndex: 'phone', key: 'phone' },
+                    { title: 'Shift ID', dataIndex: 'shiftID', key: 'shiftID' },
+                    { title: 'Date', dataIndex: 'startDate', key: 'startDate' },
+                    { title: 'Shift Type', dataIndex: 'shiftType', key: 'shiftType' },
+                    { title: 'Location', dataIndex: 'location', key: 'location' },
+                ]);
+                setQueryResultData(rows);
+                setQueryResultEmpty('No volunteers found for that shift type.');
+                setQueryResultScroll({ x: true });
+            } else {
+                setJoinError(data.message || 'Query failed.');
+            }
+        } catch {
+            setJoinError('Server error.');
+        } finally {
+            setJoinLoading(false);
+        }
+    }
+
+    // all the items in the browse and search tab -> selection, projection, and join. i grouped them this way so we'd only have 1 query results table between all the tabs
+    const browseTab = (
+        <Space orientation="vertical" size={20} style={{ width: '100%' }}>
+            <PageSection
+                title="Browse & Search"
+                description="Display and filter records in simple, user-friendly views."
             >
-              <Placeholder
-                title="Update page placeholder"
-                description="This area can hold edit forms, selected-record details, and validation feedback."
-              />
-            </Card>
-          </Col>
+                <Row gutter={[16, 16]}>
+                    <Col xs={24} xl={8} style={{ display: 'flex' }}>
+                        <Card
+                            title={
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                                    <FilterOutlined />
+                                    Selection
+                                </span>
+                            }
+                            style={{ borderRadius: 14, width: '100%' }}
+                            styles={{ body: { padding: 20 } }}
+                        >
+                            <Placeholder
+                                title="Selection placeholder"
+                                description="Filters and criteria controls will go here."
+                            />
+                        </Card>
+                    </Col>
 
-          <Col xs={24} lg={8}>
-            <Card
-              title={
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                  <DeleteOutlined />
-                  Delete
-                </span>
-              }
-              style={{ borderRadius: 14 }}
-              bodyStyle={{ padding: 20 }}
-            >
-              <Placeholder
-                title="Delete page placeholder"
-                description="Use this section for delete confirmation flows and affected-record summaries."
-              />
-            </Card>
-          </Col>
-        </Row>
-      </PageSection>
-    </Space>
-  );
+                    <Col xs={24} xl={8} style={{ display: 'flex' }}>
+                        <Card
+                            title={
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                                    <TableOutlined />
+                                    Projection
+                                </span>
+                            }
+                            style={{ borderRadius: 14, width: '100%' }}
+                            styles={{ body: { padding: 20 } }}
+                        >
+                            <Placeholder
+                                title="Projection placeholder"
+                                description="Let users choose which columns to display."
+                            />
+                        </Card>
+                    </Col>
 
+                    <Col xs={24} xl={8} style={{ display: 'flex' }}>
+                        <Card
+                            title={
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                                    <PartitionOutlined />
+                                    Join
+                                </span>
+                            }
+                            style={{ borderRadius: 14, width: '100%', height: '100%', display: 'flex', flexDirection: 'column' }}
+                            styles={{ body: { padding: 20, display: 'flex', flexDirection: 'column', flex: 1 } }}
+                        >
+                            <div style={{ flex: 1 }}>
+                                <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
+                                    Find volunteers and the shifts they worked, filtered by shift type
+                                    (joins Volunteer, Works, and Shift).
+                                </Text>
+                                <Select
+                                    placeholder="Select a shift type"
+                                    value={shiftTypeInput || undefined}
+                                    onChange={(val) => setShiftTypeInput(val)}
+                                    options={shiftTypes.map(t => ({ value: t, label: t }))}
+                                    style={{ width: '100%' }}
+                                    allowClear
+                                />
+                            </div>
+                            <div style={{ minHeight: 40, marginTop: 8, marginBottom: 8 }}>
+                                {joinError && <Alert type="error" showIcon message={joinError} />}
+                                {joinRan && !joinError && <Text type="success">Results updated in the table below.</Text>}
+                            </div>
+                            <Button
+                                type="primary"
+                                block
+                                loading={joinLoading}
+                                onClick={fetchVolunteersByShiftType}
+                            >
+                                Run Query
+                            </Button>
+                        </Card>
+                    </Col>
+                </Row>
 
-  // all the items in the browse and search tab -> selection, projection, and join. i grouped them this way so we'd only have 1 query results table between all the tabs 
-  const browseTab = (
-    <Space orientation="vertical" size={20} style={{ width: '100%' }}>
-      <PageSection
-        title="Browse & Search"
-        description="Display and filter records in simple, user-friendly views."
-      >
-        <Row gutter={[16, 16]}>
-          <Col xs={24} xl={8}>
-            <Card
-              title={
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                  <FilterOutlined />
-                  Selection
-                </span>
-              }
-              style={{ borderRadius: 14 }}
-              bodyStyle={{ padding: 20 }}
-            >
-              <Placeholder
-                title="Selection placeholder"
-                description="Filters and criteria controls will go here."
-              />
-            </Card>
-          </Col>
-
-          <Col xs={24} xl={8}>
-            <Card
-              title={
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                  <TableOutlined />
-                  Projection
-                </span>
-              }
-              style={{ borderRadius: 14 }}
-              bodyStyle={{ padding: 20 }}
-            >
-              <Placeholder
-                title="Projection placeholder"
-                description="Let users choose which columns to display."
-              />
-            </Card>
-          </Col>
-
-          <Col xs={24} xl={8}>
-            <Card
-              title={
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                  <PartitionOutlined />
-                  Join
-                </span>
-              }
-              style={{ borderRadius: 14 }}
-              bodyStyle={{ padding: 20 }}
-            >
-              <Placeholder
-                title="Join placeholder"
-                description="Joined multi-table views can be rendered here."
-              />
-            </Card>
-          </Col>
-        </Row>
-
-        <Card
-          title={
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-              <TableOutlined />
-              Query Results
-            </span>
-          }
-          style={{ borderRadius: 14, marginTop: 8 }}
-          bodyStyle={{ padding: 20 }}
-        >
-          {/*hardcoded to test fetching volunteers for now */}
-          <QueryResultTable
-  columns={[
-    { title: 'Volunteer ID', dataIndex: 'volunteerId', key: 'volunteerId' },
-    { title: 'Full Name', dataIndex: 'fullName', key: 'fullName' },
-    { title: 'Phone', dataIndex: 'phone', key: 'phone' },
-    { title: 'Date Joined', dataIndex: 'dateJoined', key: 'dateJoined' },
-  ]}
-  data={volunteers}
-  emptyMessage="No volunteers found."
-/>
-        </Card>
-      </PageSection>
-    </Space>
-  );
-
-  // all the items in the analytics tab -> group by, having, nested, and division. i put them here because they didn't really fit anywhere else. 
-  // now that i think of it maybe we need a query results table for this page too 
-  // TODO -> add query results table for advanced analytics? 
-  // or potentially just combine the browse tab and this one. i think a cute way to fit everything in would be a carousel: https://ant.design/components/carousel 
-  const analyticsTab = (
-    <Space orientation="vertical" size={20} style={{ width: '100%' }}>
-      <PageSection
-        title="Advanced Analytics"
-        description="More advanced query features for aggregation and relationship-based results."
-      >
-        <Row gutter={[16, 16]}>
-          <Col xs={24} sm={12} xl={6}>
-            <Card
-              title="Group By"
-              style={{ borderRadius: 14 }}
-              bodyStyle={{ padding: 20 }}
-            >
-              <Placeholder
-                title="Group By placeholder"
-                description="Summary reports grouped by category or role can go here."
-              />
-            </Card>
-          </Col>
-
-          <Col xs={24} sm={12} xl={6}>
-            <Card
-              title="Having"
-              style={{ borderRadius: 14 }}
-              bodyStyle={{ padding: 20 }}
-            >
-              <Placeholder
-                title="Having placeholder"
-                description="Use this for aggregate filters after grouping."
-              />
-            </Card>
-          </Col>
-
-          <Col xs={24} sm={12} xl={6}>
-            <Card
-              title="Nested"
-              style={{ borderRadius: 14 }}
-              bodyStyle={{ padding: 20 }}
-            >
-              <Placeholder
-                title="Nested query placeholder"
-                description="Subquery-based views and reports can be placed here."
-              />
-            </Card>
-          </Col>
-
-          <Col xs={24} sm={12} xl={6}>
-            <Card
-              title="Division"
-              style={{ borderRadius: 14 }}
-              bodyStyle={{ padding: 20 }}
-            >
-              <Placeholder
-                title="Division placeholder"
-                description="Use this for “all required conditions met” style queries."
-              />
-            </Card>
-          </Col>
-        </Row>
-      </PageSection>
-    </Space>
-  );
-
-  return (
-    <AntApp>
-      {/* ALL THE HEADER STUFF  */}
-      <Layout style={{ minHeight: '100vh', background: '#f5f7fb' }}>
-        <Header
-          style={{
-            background: '#001529',
-            display: 'flex',
-            alignItems: 'center',
-            padding: '0 28px',
-            boxShadow: '0 2px 10px rgba(0,0,0,0.08)',
-          }}
-        >
-          <Space size={12} align="center">
-            <DatabaseOutlined style={{ color: '#fff', fontSize: 22 }} />
-            <Title level={3} style={{ color: '#fff', margin: 0 }}>
-              Soup Kitchen 
-            </Title>
-          </Space>
-        </Header>
-
-        <Content style={{ padding: '28px 24px 40px', width: '100%' }}>
-          <Space orientation="vertical" size={20} style={{ width: '100%' }}>
-            <Card
-              style={{
-                borderRadius: 16,
-                boxShadow: '0 6px 18px rgba(0,0,0,0.04)',
-              }}
-              bodyStyle={{ padding: 20 }}
-            >
-              <Row gutter={[16, 16]} align="middle" justify="space-between">
-                <Col xs={24} md={16}>
-                  <Space orientation="vertical" size={4}>
-                    <Title level={4} style={{ margin: 0 }}>
-                      System Status
-                    </Title>
-                    <Text type="secondary">
-                      Live connection status for the soup kitchen backend service.
-                    </Text>
-                  </Space>
-                </Col>
-
-                <Col xs={24} md="auto">
-                  <Space size={12} wrap>
-                    <Badge
-                      status={dbConnected ? 'success' : 'error'}
-                      text={dbConnected ? 'Connected' : 'Not connected'}
+                <Card
+                    title={
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                            <TableOutlined />
+                            {joinRan ? 'Query Results' : 'All Volunteers'}
+                        </span>
+                    }
+                    extra={
+                        <Text type="secondary" style={{ fontSize: 12 }}>
+                            {joinRan
+                                ? 'Showing results from the last query run above.'
+                                : 'Showing all volunteers by default - run a query above to filter results.'}
+                        </Text>
+                    }
+                    style={{ borderRadius: 14, marginTop: 8 }}
+                    styles={{ body: { padding: 20 } }}
+                >
+                    <QueryResultTable
+                        columns={queryResultColumns}
+                        data={queryResultData}
+                        emptyMessage={queryResultEmpty}
+                        scroll={queryResultScroll}
                     />
-                    <Tag color={dbConnected ? 'green' : 'red'} style={{ marginInlineEnd: 0 }}>
-                      {dbStatus}
-                    </Tag>
-                  </Space>
-                </Col>
-              </Row>
-            </Card>
+                </Card>
+            </PageSection>
+        </Space>
+    );
 
-           {/* CONTENT FOR THE TABS ETC  */}
-            <Card
-              style={{
-                borderRadius: 16,
-                boxShadow: '0 6px 18px rgba(0,0,0,0.04)',
-              }}
-              bodyStyle={{ padding: 20 }}
+    // Shared analytics results panel state
+    const [analyticsResult, setAnalyticsResult] = useState(null); // null = no query run yet
+
+    const [salaryByRoleLoading, setSalaryByRoleLoading] = useState(false);
+    const [salaryByRoleError, setSalaryByRoleError] = useState(null);
+
+    async function fetchSalaryByRole() {
+        setSalaryByRoleLoading(true);
+        setSalaryByRoleError(null);
+        try {
+            const res = await fetch('/api/analytics/salary-by-role');
+            const data = await res.json();
+            if (data.success) {
+                setAnalyticsResult({
+                    label: 'Group By - Salary Stats by Role',
+                    columns: [
+                        { title: 'Role', dataIndex: 'role', key: 'role' },
+                        { title: '# Staff', dataIndex: 'staffCount', key: 'staffCount' },
+                        { title: 'Avg Salary', dataIndex: 'avgSalary', key: 'avgSalary' },
+                        { title: 'Min', dataIndex: 'minSalary', key: 'minSalary' },
+                        { title: 'Max', dataIndex: 'maxSalary', key: 'maxSalary' },
+                    ],
+                    rows: (data.data || []).map((row, i) => ({
+                        key: i,
+                        role: row[0],
+                        staffCount: row[1],
+                        avgSalary: row[2] != null ? row[2] : '—',
+                        minSalary: row[3] != null ? row[3] : '—',
+                        maxSalary: row[4] != null ? row[4] : '—',
+                    })),
+                    emptyMessage: 'No staff members found.',
+                    scroll: { x: true },
+                });
+            } else {
+                setSalaryByRoleError(data.message || 'Query failed.');
+            }
+        } catch {
+            setSalaryByRoleError('Server error.');
+        } finally {
+            setSalaryByRoleLoading(false);
+        }
+    }
+
+    const [minStaffCount, setMinStaffCount] = useState(1);
+    const [rolesMinStaffLoading, setRolesMinStaffLoading] = useState(false);
+    const [rolesMinStaffError, setRolesMinStaffError] = useState(null);
+
+    async function fetchRolesMinStaff() {
+        setRolesMinStaffLoading(true);
+        setRolesMinStaffError(null);
+        try {
+            const res = await fetch(`/api/analytics/roles-min-staff?minCount=${minStaffCount}`);
+            const data = await res.json();
+            if (data.success) {
+                setAnalyticsResult({
+                    label: `Having - Roles with At Least ${minStaffCount} Staff`,
+                    columns: [
+                        { title: 'Role', dataIndex: 'role', key: 'role' },
+                        { title: '# Staff', dataIndex: 'staffCount', key: 'staffCount' },
+                        { title: 'Avg Salary', dataIndex: 'avgSalary', key: 'avgSalary' },
+                    ],
+                    rows: (data.data || []).map((row, i) => ({
+                        key: i,
+                        role: row[0],
+                        staffCount: row[1],
+                        avgSalary: row[2] != null ? row[2] : '—',
+                    })),
+                    emptyMessage: 'No roles match this filter.',
+                });
+            } else {
+                setRolesMinStaffError(data.message || 'Query failed.');
+            }
+        } catch {
+            setRolesMinStaffError('Server error.');
+        } finally {
+            setRolesMinStaffLoading(false);
+        }
+    }
+
+    const [nestedAboveAvgLoading, setNestedAboveAvgLoading] = useState(false);
+    const [nestedAboveAvgError, setNestedAboveAvgError] = useState(null);
+
+    async function fetchNestedAboveAvg() {
+        setNestedAboveAvgLoading(true);
+        setNestedAboveAvgError(null);
+        try {
+            const res = await fetch('/api/analytics/nested-above-avg-salary');
+            const data = await res.json();
+            if (data.success) {
+                setAnalyticsResult({
+                    label: 'Nested Aggregation - Roles Above Overall Avg Salary',
+                    columns: [
+                        { title: 'Role', dataIndex: 'role', key: 'role' },
+                        { title: '# Staff', dataIndex: 'staffCount', key: 'staffCount' },
+                        { title: 'Avg Salary', dataIndex: 'avgSalary', key: 'avgSalary' },
+                    ],
+                    rows: (data.data || []).map((row, i) => ({
+                        key: i,
+                        role: row[0],
+                        staffCount: row[1],
+                        avgSalary: row[2] != null ? row[2] : '—',
+                    })),
+                    emptyMessage: 'No roles above the average salary.',
+                });
+            } else {
+                setNestedAboveAvgError(data.message || 'Query failed.');
+            }
+        } catch {
+            setNestedAboveAvgError('Server error.');
+        } finally {
+            setNestedAboveAvgLoading(false);
+        }
+    }
+
+    const [divisionLoading, setDivisionLoading] = useState(false);
+    const [divisionError, setDivisionError] = useState(null);
+
+    async function fetchDivisionAllShiftTypes() {
+        setDivisionLoading(true);
+        setDivisionError(null);
+        try {
+            const res = await fetch('/api/analytics/division-all-shift-types');
+            const data = await res.json();
+            if (data.success) {
+                setAnalyticsResult({
+                    label: 'Division - Volunteers Who Worked Every Shift Type',
+                    columns: [
+                        { title: 'Volunteer ID', dataIndex: 'volunteerID', key: 'volunteerID' },
+                        { title: 'Name', dataIndex: 'fullName', key: 'fullName' },
+                    ],
+                    rows: (data.data || []).map((row, i) => ({
+                        key: i,
+                        volunteerID: row[0],
+                        fullName: row[1],
+                    })),
+                    emptyMessage: 'No volunteers have worked every shift type.',
+                });
+            } else {
+                setDivisionError(data.message || 'Query failed.');
+            }
+        } catch {
+            setDivisionError('Server error.');
+        } finally {
+            setDivisionLoading(false);
+        }
+    }
+
+    // all the items in the analytics tab -> group by, having, nested, and division.
+    const analyticsTab = (
+        <Space orientation="vertical" size={20} style={{ width: '100%' }}>
+            <PageSection
+                title="Advanced Analytics"
+                description="Select a query type, configure any inputs, then run it. Results appear in the panel below."
             >
-              <Tabs
-                defaultActiveKey="manage"
-                size="large"
-                items={[
-                  {
-                    key: 'manage',
-                    label: (
-                      <span style={tabLabelStyle}>
-                        <EditOutlined style={{ marginRight: 2 }} />
-                        Manage Records
-                      </span>
-                    ),
-                    children: manageTab,
-                  },
-                  {
-                    key: 'browse',
-                    label: (
-                      <span style={tabLabelStyle}>
-                        <FilterOutlined style={{ marginRight: 2 }} />
-                        Browse & Search
-                      </span>
-                    ),
-                    children: browseTab,
-                  },
-                  {
-                    key: 'analytics',
-                    label: (
-                      <span style={tabLabelStyle}>
-                        <BarChartOutlined style={{ marginRight: 2 }} />
-                        Advanced Analytics
-                      </span>
-                    ),
-                    children: analyticsTab,
-                  },
-                ]}
-              />
-            </Card>
-          </Space>
-        </Content>
-      </Layout>
-    </AntApp>
-  );
+                {/* Query selector cards — compact, no inline results */}
+                <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
+                    <Col xs={24} sm={12} xl={6} style={{ display: 'flex' }}>
+                        <Card
+                            title="Group By"
+                            style={{ borderRadius: 14, width: '100%', height: '100%', display: 'flex', flexDirection: 'column' }}
+                            styles={{ body: { padding: 16, display: 'flex', flexDirection: 'column', flex: 1 } }}
+                        >
+                            <Text type="secondary" style={{ display: 'block', fontSize: 12, flex: 1 }}>
+                                Salary stats (avg, min, max) for each staff role.
+                            </Text>
+                            <div style={{ minHeight: 40, marginBottom: 8 }}>
+                                {salaryByRoleError && <Alert type="error" showIcon message={salaryByRoleError} />}
+                            </div>
+                            <Button type="primary" block loading={salaryByRoleLoading} onClick={fetchSalaryByRole}>
+                                Run Query
+                            </Button>
+                        </Card>
+                    </Col>
+
+                    <Col xs={24} sm={12} xl={6} style={{ display: 'flex' }}>
+                        <Card
+                            title="Having"
+                            style={{ borderRadius: 14, width: '100%', height: '100%', display: 'flex', flexDirection: 'column' }}
+                            styles={{ body: { padding: 16, display: 'flex', flexDirection: 'column', flex: 1 } }}
+                        >
+                            <div style={{ flex: 1 }}>
+                                <Text type="secondary" style={{ display: 'block', fontSize: 12, marginBottom: 8 }}>
+                                    Roles that have at least N staff members.
+                                </Text>
+                                <Space>
+                                    <Text style={{ fontSize: 12 }}>Min staff:</Text>
+                                    <InputNumber
+                                        min={1}
+                                        value={minStaffCount}
+                                        onChange={(val) => setMinStaffCount(val || 1)}
+                                        style={{ width: 64 }}
+                                        size="small"
+                                    />
+                                </Space>
+                            </div>
+                            <div style={{ minHeight: 40, marginBottom: 8 }}>
+                                {rolesMinStaffError && <Alert type="error" showIcon message={rolesMinStaffError} />}
+                            </div>
+                            <Button type="primary" block loading={rolesMinStaffLoading} onClick={fetchRolesMinStaff}>
+                                Run Query
+                            </Button>
+                        </Card>
+                    </Col>
+
+                    <Col xs={24} sm={12} xl={6} style={{ display: 'flex' }}>
+                        <Card
+                            title="Nested Aggregation"
+                            style={{ borderRadius: 14, width: '100%', height: '100%', display: 'flex', flexDirection: 'column' }}
+                            styles={{ body: { padding: 16, display: 'flex', flexDirection: 'column', flex: 1 } }}
+                        >
+                            <Text type="secondary" style={{ display: 'block', fontSize: 12, flex: 1 }}>
+                                Roles whose avg salary exceeds the overall avg across all staff.
+                            </Text>
+                            <div style={{ minHeight: 40, marginBottom: 8 }}>
+                                {nestedAboveAvgError && <Alert type="error" showIcon message={nestedAboveAvgError} />}
+                            </div>
+                            <Button type="primary" block loading={nestedAboveAvgLoading} onClick={fetchNestedAboveAvg}>
+                                Run Query
+                            </Button>
+                        </Card>
+                    </Col>
+
+                    <Col xs={24} sm={12} xl={6} style={{ display: 'flex' }}>
+                        <Card
+                            title="Division"
+                            style={{ borderRadius: 14, width: '100%', height: '100%', display: 'flex', flexDirection: 'column' }}
+                            styles={{ body: { padding: 16, display: 'flex', flexDirection: 'column', flex: 1 } }}
+                        >
+                            <Text type="secondary" style={{ display: 'block', fontSize: 12, flex: 1 }}>
+                                Volunteers who have worked every shift type in the system.
+                            </Text>
+                            <div style={{ minHeight: 40, marginBottom: 8 }}>
+                                {divisionError && <Alert type="error" showIcon message={divisionError} />}
+                            </div>
+                            <Button type="primary" block loading={divisionLoading} onClick={fetchDivisionAllShiftTypes}>
+                                Run Query
+                            </Button>
+                        </Card>
+                    </Col>
+                </Row>
+
+                {/* Shared results panel */}
+                <Card
+                    title={
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                            <TableOutlined />
+                            {analyticsResult ? `Results: ${analyticsResult.label}` : 'Query Results'}
+                        </span>
+                    }
+                    style={{ borderRadius: 14 }}
+                    styles={{ body: { padding: 20 } }}
+                >
+                    {analyticsResult ? (
+                        analyticsResult.rows.length === 0 ? (
+                            <Alert
+                                type="info"
+                                showIcon
+                                message="No results"
+                                description={analyticsResult.emptyMessage}
+                            />
+                        ) : (
+                            <QueryResultTable
+                                columns={analyticsResult.columns}
+                                data={analyticsResult.rows}
+                                emptyMessage={analyticsResult.emptyMessage}
+                                scroll={analyticsResult.scroll}
+                            />
+                        )
+                    ) : (
+                        <Empty description="Run a query above to see results here." />
+                    )}
+                </Card>
+            </PageSection>
+        </Space>
+    );
+
+    return (
+        <AntApp>
+            {/* ALL THE HEADER STUFF  */}
+            <Layout style={{ minHeight: '100vh', background: '#f5f7fb' }}>
+                <Header
+                    style={{
+                        background: '#001529',
+                        display: 'flex',
+                        alignItems: 'center',
+                        padding: '0 28px',
+                        boxShadow: '0 2px 10px rgba(0,0,0,0.08)',
+                    }}
+                >
+                    <Space size={12} align="center">
+                        <DatabaseOutlined style={{ color: '#fff', fontSize: 22 }} />
+                        <Title level={3} style={{ color: '#fff', margin: 0 }}>
+                            Soup Kitchen
+                        </Title>
+                    </Space>
+                </Header>
+
+                <Content style={{ padding: '28px 24px 40px', width: '100%' }}>
+                    <Space orientation="vertical" size={20} style={{ width: '100%' }}>
+                        <Card
+                            style={{
+                                borderRadius: 16,
+                                boxShadow: '0 6px 18px rgba(0,0,0,0.04)',
+                            }}
+                            styles={{ body: { padding: 20 } }}
+                        >
+                            <Row gutter={[16, 16]} align="middle" justify="space-between">
+                                <Col xs={24} md={16}>
+                                    <Space orientation="vertical" size={4}>
+                                        <Title level={4} style={{ margin: 0 }}>
+                                            System Status
+                                        </Title>
+                                        <Text type="secondary">
+                                            Live connection status for the soup kitchen backend service.
+                                        </Text>
+                                    </Space>
+                                </Col>
+
+                                <Col xs={24} md="auto">
+                                    <Space size={12} wrap>
+                                        <Badge
+                                            status={dbConnected ? 'success' : 'error'}
+                                            text={dbConnected ? 'Connected' : 'Not connected'}
+                                        />
+                                        <Tag color={dbConnected ? 'green' : 'red'} style={{ marginInlineEnd: 0 }}>
+                                            {dbStatus}
+                                        </Tag>
+                                    </Space>
+                                </Col>
+                            </Row>
+                        </Card>
+
+                        {/* CONTENT FOR THE TABS ETC  */}
+                        <Card
+                            style={{
+                                borderRadius: 16,
+                                boxShadow: '0 6px 18px rgba(0,0,0,0.04)',
+                            }}
+                            styles={{ body: { padding: 20 } }}
+                        >
+                            <Tabs
+                                defaultActiveKey="manage"
+                                size="large"
+                                items={[
+                                    {
+                                        key: 'manage',
+                                        label: (
+                                            <span style={tabLabelStyle}>
+                                                <EditOutlined style={{ marginRight: 2 }} />
+                                                Manage Records
+                                            </span>
+                                        ),
+                                        children: manageTab,
+                                    },
+                                    {
+                                        key: 'browse',
+                                        label: (
+                                            <span style={tabLabelStyle}>
+                                                <FilterOutlined style={{ marginRight: 2 }} />
+                                                Browse & Search
+                                            </span>
+                                        ),
+                                        children: browseTab,
+                                    },
+                                    {
+                                        key: 'analytics',
+                                        label: (
+                                            <span style={tabLabelStyle}>
+                                                <BarChartOutlined style={{ marginRight: 2 }} />
+                                                Advanced Analytics
+                                            </span>
+                                        ),
+                                        children: analyticsTab,
+                                    },
+                                ]}
+                            />
+                        </Card>
+                    </Space>
+                </Content>
+            </Layout>
+        </AntApp>
+    );
 }
 
 export default App;
