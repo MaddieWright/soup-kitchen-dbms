@@ -330,6 +330,7 @@ async function fetchSalaryByRole() {
     }).catch(() => []);
 }
 
+
 // Query 8: HAVING - roles with at least minCount staff members
 async function fetchRolesWithMinStaff(minCount) {
     return await withOracleDB(async (connection) => {
@@ -345,6 +346,132 @@ async function fetchRolesWithMinStaff(minCount) {
         return result.rows;
     }).catch(() => []);
 }
+
+async function executeDynamicSelection(tableName, conditions) {
+
+    const allowedTables = ['Volunteers', 'Shifts', 'Donations'];
+    const allowedColumns = ['id', 'name', 'role', 'hours_worked', 'status'];
+    const allowedOperators = ['=', '!=', '>', '<', '>=', '<=', 'LIKE'];
+    const allowedConnectors = ['AND', 'OR'];
+
+    if (!allowedTables.includes(tableName)) {
+        throw new Error("Invalid table name provided.");
+    }
+
+    let sql = `SELECT * FROM ${tableName}`;
+    let binds = [];
+
+    if (conditions && conditions.length > 0) {
+        sql += ' WHERE ';
+
+        conditions.forEach((cond, index) => {
+            if (!allowedColumns.includes(cond.column)) throw new Error(`Invalid column: ${cond.column}`);
+            if (!allowedOperators.includes(cond.operator)) throw new Error(`Invalid operator: ${cond.operator}`);
+
+            sql += `${cond.column} ${cond.operator} :${index + 1} `;
+
+            binds.push(cond.value);
+
+            if (index < conditions.length - 1) {
+                const connector = cond.connector?.toUpperCase();
+                if (!allowedConnectors.includes(connector)) throw new Error("Invalid connector");
+                sql += `${connector} `;
+            }
+        });
+    }
+
+    console.log("Executing Dynamic SQL:", sql);
+    console.log("With Bind Variables:", binds);
+
+    return await withOracleDB(async (connection) => {
+        const result = await connection.execute(sql, binds);
+        return result.rows;
+    }).catch((err) => {
+        console.error("Dynamic Selection Error:", err);
+        throw err;
+    });
+}
+
+function mapOracleError(err) {
+    if (!err || !err.errorNum) {
+        return err.message || "An unknown database error occurred.";
+    }
+
+    switch (err.errorNum) {
+        case 1:
+            return "Duplicate entry: This record already exists in the system.";
+        case 1400:
+            return "Missing information: Please ensure all required fields are filled out.";
+        case 2290:
+            return "Invalid input: The data provided does not meet system requirements.";
+        case 2291:
+            return "Missing reference: The related record (e.g., Volunteer, Location, or Donor) does not exist.";
+        case 2292:
+            return "Cannot delete: This item is currently being used elsewhere (e.g., linked to an active meal service).";
+        case 904:
+            return "System error: A query attempted to access an invalid column.";
+        default:
+            return `Database Error: ${err.message}`;
+    }
+}
+
+async function executeDynamicProjection(tableName, requestedAttributes) {
+    const allowedTables = {
+        'Volunteer': ['VolunteerID', 'FullName', 'Phone', 'DateJoined'],
+        'StaffMember': ['VolunteerID', 'Role', 'Salary'],
+        'RoleAccess': ['Role', 'AccessLvl'],
+        'Shift': ['ShiftID', 'ManagerID', 'StartDate'], 
+        'Works': ['ShiftID', 'VolunteerID', 'StartDate']
+    };
+
+    if (!allowedTables[tableName]) {
+        throw new Error(`Invalid table name provided: ${tableName}`);
+    }
+
+    const validAttributes = requestedAttributes.filter(attr => 
+        allowedTables[tableName].includes(attr)
+    );
+
+    if (validAttributes.length === 0) {
+        throw new Error("No valid attributes provided for projection.");
+    }
+
+    const selectClause = validAttributes.join(', ');
+    const sql = `SELECT ${selectClause} FROM ${tableName}`;
+
+    console.log("Executing Dynamic Projection SQL:", sql);
+
+    return await withOracleDB(async (connection) => {
+        const result = await connection.execute(sql, [], { 
+            outFormat: oracledb.OUT_FORMAT_OBJECT 
+        });
+        return result.rows;
+    }).catch((err) => {
+        console.error("Dynamic Projection Error:", err);
+        throw err;
+    });
+}
+
+async function executeQuery(sql, binds = [], options = { autoCommit: true }) {
+    return await withOracleDB(async (connection) => {
+        try {
+            const result = await connection.execute(sql, binds, options);
+
+            return {
+                success: true,
+                data: result
+            };
+        } catch (err) {
+
+            console.error(`[DB Error ${err.errorNum}]: ${err.message}`);
+
+            return {
+                success: false,
+                message: mapOracleError(err)
+            };
+        }
+    });
+};
 
 // Query 10: Division — volunteers who have worked every shift type
 async function fetchVolunteersAllShiftTypes() {
@@ -388,6 +515,7 @@ async function fetchRolesAboveAvgSalary() {
     }).catch(() => []);
 }
 
+
 module.exports = {
     testOracleConnection,
     fetchDemotableFromDb,
@@ -408,6 +536,8 @@ module.exports = {
     deleteStaffMember,
     fetchSalaryByRole,
     fetchRolesWithMinStaff,
+    executeDynamicSelection,
+    executeDynamicProjection,
     fetchVolunteersByShiftType,
     fetchRolesAboveAvgSalary,
     fetchVolunteersAllShiftTypes,
