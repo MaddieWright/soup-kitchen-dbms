@@ -91,7 +91,7 @@ async function initiateDemotable() {
     return await withOracleDB(async (connection) => {
         try {
             await connection.execute(`DROP TABLE DEMOTABLE`);
-        } catch(err) {
+        } catch (err) {
             console.log('Table might not exist, proceeding to create...');
         }
 
@@ -158,14 +158,211 @@ async function fetchVolunteers() {
         return [];
     });
 }
-module.exports = {
-    testOracleConnection,
-    fetchDemotableFromDb,
-    initiateDemotable, 
-    insertDemotable, 
-    updateNameDemotable, 
-    countDemotable, 
-    fetchVolunteers,
+
+async function insertVolunteer(volunteerID, fullName, phone, dateJoined) {
+    return await withOracleDB(async (connection) => {
+        const result = await connection.execute(
+            `INSERT INTO Volunteer (VolunteerID, FullName, Phone, DateJoined) 
+             VALUES (:volunteerID, :fullName, :phone, TO_DATE(:dateJoined, 'YYYY-MM-DD'))`,
+            [volunteerID, fullName, phone, dateJoined],
+            { autoCommit: true }
+        );
+        return result.rowsAffected && result.rowsAffected > 0;
+    }).catch(() => false);
+}
+
+async function updateVolunteer(volunteerID, fullName, phone) {
+    return await withOracleDB(async (connection) => {
+        const result = await connection.execute(
+            `UPDATE Volunteer SET FullName=:fullName, Phone=:phone WHERE VolunteerID=:volunteerID`,
+            [fullName, phone, volunteerID],
+            { autoCommit: true }
+        );
+        return result.rowsAffected && result.rowsAffected > 0;
+    }).catch(() => false);
+}
+
+async function deleteVolunteer(volunteerID) {
+    return await withOracleDB(async (connection) => {
+        const result = await connection.execute(
+            `DELETE FROM Volunteer WHERE VolunteerID=:volunteerID`,
+            [volunteerID],
+            { autoCommit: true }
+        );
+        return result.rowsAffected && result.rowsAffected > 0;
+    }).catch(() => false);
+}
+
+async function fetchVolunteerRelated(volunteerID) {
+    return await withOracleDB(async (connection) => {
+        const staffResult = await connection.execute(
+            `SELECT VolunteerID, Role, Salary FROM StaffMember WHERE VolunteerID = :volunteerID`,
+            [volunteerID]
+        );
+        const worksResult = await connection.execute(
+            `SELECT ShiftID, StartDate FROM Works WHERE VolunteerID = :volunteerID`,
+            [volunteerID]
+        );
+        return {
+            staffMember: staffResult.rows.length > 0 ? staffResult.rows[0] : null,
+            works: worksResult.rows,
+        };
+    }).catch(() => ({ staffMember: null, works: [] }));
+}
+
+async function fetchStaffMembers() {
+    return await withOracleDB(async (connection) => {
+        const result = await connection.execute(`
+            SELECT s.VolunteerID, v.FullName, s.Role, s.Salary
+            FROM StaffMember s
+            JOIN Volunteer v ON s.VolunteerID = v.VolunteerID
+            ORDER BY v.FullName
+        `);
+        return result.rows;
+    }).catch(() => []);
+}
+
+async function fetchRoles() {
+    return await withOracleDB(async (connection) => {
+        const result = await connection.execute(`SELECT Role, AccessLvl FROM RoleAccess ORDER BY Role`);
+        return result.rows;
+    }).catch(() => []);
+}
+
+async function insertStaffMember(volunteerID, role, salary) {
+    return await withOracleDB(async (connection) => {
+        const volCheck = await connection.execute(
+            `SELECT 1 FROM Volunteer WHERE VolunteerID = :id`, [volunteerID]
+        );
+        if (volCheck.rows.length === 0) {
+            throw new Error(`Volunteer ID "${volunteerID}" does not exist.`);
+        }
+        const roleCheck = await connection.execute(
+            `SELECT 1 FROM RoleAccess WHERE Role = :role`, [role]
+        );
+        if (roleCheck.rows.length === 0) {
+            throw new Error(`Role "${role}" does not exist in RoleAccess.`);
+        }
+        const result = await connection.execute(
+            `INSERT INTO StaffMember (VolunteerID, Role, Salary) VALUES (:volunteerID, :role, :salary)`,
+            [volunteerID, role, salary != null && salary !== '' ? Number(salary) : null],
+            { autoCommit: true }
+        );
+        return result.rowsAffected && result.rowsAffected > 0;
+    });
+}
+
+async function updateStaffMember(volunteerID, role, salary) {
+    return await withOracleDB(async (connection) => {
+        const roleCheck = await connection.execute(
+            `SELECT 1 FROM RoleAccess WHERE Role = :role`, [role]
+        );
+        if (roleCheck.rows.length === 0) {
+            throw new Error(`Role "${role}" does not exist in RoleAccess.`);
+        }
+        const result = await connection.execute(
+            `UPDATE StaffMember SET Role=:role, Salary=:salary WHERE VolunteerID=:volunteerID`,
+            [role, salary != null && salary !== '' ? Number(salary) : null, volunteerID],
+            { autoCommit: true }
+        );
+        return result.rowsAffected && result.rowsAffected > 0;
+    });
+}
+
+async function deleteStaffMember(volunteerID) {
+    return await withOracleDB(async (connection) => {
+        const shiftCheck = await connection.execute(
+            `SELECT COUNT(*) FROM Shift WHERE ManagerID = :volunteerID`, [volunteerID]
+        );
+        const count = shiftCheck.rows[0][0];
+        if (count > 0) {
+            throw new Error(`Cannot delete: this staff member manages ${count} shift(s). Reassign or delete those shifts first.`);
+        }
+        const result = await connection.execute(
+            `DELETE FROM StaffMember WHERE VolunteerID=:volunteerID`,
+            [volunteerID],
+            { autoCommit: true }
+        );
+        return result.rowsAffected && result.rowsAffected > 0;
+    });
+}
+
+// Query 7: GROUP BY — salary stats per role
+async function fetchSalaryByRole() {
+    return await withOracleDB(async (connection) => {
+        const result = await connection.execute(`
+            SELECT s.Role,
+                   COUNT(*) AS StaffCount,
+                   ROUND(AVG(s.Salary), 2) AS AvgSalary,
+                   MIN(s.Salary) AS MinSalary,
+                   MAX(s.Salary) AS MaxSalary
+            FROM StaffMember s
+            GROUP BY s.Role
+            ORDER BY s.Role
+        `);
+        return result.rows;
+    }).catch(() => []);
+}
+
+// Query 8: HAVING — roles with at least minCount staff members
+async function fetchRolesWithMinStaff(minCount) {
+    return await withOracleDB(async (connection) => {
+        const result = await connection.execute(`
+            SELECT s.Role,
+                   COUNT(*) AS StaffCount,
+                   ROUND(AVG(s.Salary), 2) AS AvgSalary
+            FROM StaffMember s
+            GROUP BY s.Role
+            HAVING COUNT(*) >= :minCount
+            ORDER BY COUNT(*) DESC
+        `, [Number(minCount)]);
+        return result.rows;
+    }).catch(() => []);
+}
+
+async function executeDynamicSelection(tableName, conditions) {
+
+    const allowedTables = ['Volunteers', 'Shifts', 'Donations'];
+    const allowedColumns = ['id', 'name', 'role', 'hours_worked', 'status'];
+    const allowedOperators = ['=', '!=', '>', '<', '>=', '<=', 'LIKE'];
+    const allowedConnectors = ['AND', 'OR'];
+
+    if (!allowedTables.includes(tableName)) {
+        throw new Error("Invalid table name provided.");
+    }
+
+    let sql = `SELECT * FROM ${tableName}`;
+    let binds = [];
+
+    if (conditions && conditions.length > 0) {
+        sql += ' WHERE ';
+
+        conditions.forEach((cond, index) => {
+            if (!allowedColumns.includes(cond.column)) throw new Error(`Invalid column: ${cond.column}`);
+            if (!allowedOperators.includes(cond.operator)) throw new Error(`Invalid operator: ${cond.operator}`);
+
+            sql += `${cond.column} ${cond.operator} :${index + 1} `;
+
+            binds.push(cond.value);
+
+            if (index < conditions.length - 1) {
+                const connector = cond.connector?.toUpperCase();
+                if (!allowedConnectors.includes(connector)) throw new Error("Invalid connector");
+                sql += `${connector} `;
+            }
+        });
+    }
+
+    console.log("Executing Dynamic SQL:", sql);
+    console.log("With Bind Variables:", binds);
+
+    return await withOracleDB(async (connection) => {
+        const result = await connection.execute(sql, binds);
+        return result.rows;
+    }).catch((err) => {
+        console.error("Dynamic Selection Error:", err);
+        throw err;
+    });
 }
 
 function mapOracleError(err) {
@@ -174,55 +371,101 @@ function mapOracleError(err) {
     }
 
     switch (err.errorNum) {
-        case 1: 
+        case 1:
             return "Duplicate entry: This record already exists in the system.";
-        case 1400: 
+        case 1400:
             return "Missing information: Please ensure all required fields are filled out.";
-        case 2290: 
+        case 2290:
             return "Invalid input: The data provided does not meet system requirements.";
-        case 2291: 
+        case 2291:
             return "Missing reference: The related record (e.g., Volunteer, Location, or Donor) does not exist.";
-        case 2292: 
+        case 2292:
             return "Cannot delete: This item is currently being used elsewhere (e.g., linked to an active meal service).";
-        case 904: 
+        case 904:
             return "System error: A query attempted to access an invalid column.";
         default:
-            return `Database Error: ${err.message}`; 
+            return `Database Error: ${err.message}`;
     }
+}
+
+async function executeDynamicProjection(tableName, requestedAttributes) {
+    const allowedTables = {
+        'Volunteer': ['VolunteerID', 'FullName', 'Phone', 'DateJoined'],
+        'StaffMember': ['VolunteerID', 'Role', 'Salary'],
+        'RoleAccess': ['Role', 'AccessLvl'],
+        'Shift': ['ShiftID', 'ManagerID', 'StartDate'], 
+        'Works': ['ShiftID', 'VolunteerID', 'StartDate']
+    };
+
+    if (!allowedTables[tableName]) {
+        throw new Error(`Invalid table name provided: ${tableName}`);
+    }
+
+    const validAttributes = requestedAttributes.filter(attr => 
+        allowedTables[tableName].includes(attr)
+    );
+
+    if (validAttributes.length === 0) {
+        throw new Error("No valid attributes provided for projection.");
+    }
+
+    const selectClause = validAttributes.join(', ');
+    const sql = `SELECT ${selectClause} FROM ${tableName}`;
+
+    console.log("Executing Dynamic Projection SQL:", sql);
+
+    return await withOracleDB(async (connection) => {
+        const result = await connection.execute(sql, [], { 
+            outFormat: oracledb.OUT_FORMAT_OBJECT 
+        });
+        return result.rows;
+    }).catch((err) => {
+        console.error("Dynamic Projection Error:", err);
+        throw err;
+    });
 }
 
 async function executeQuery(sql, binds = [], options = { autoCommit: true }) {
     return await withOracleDB(async (connection) => {
         try {
             const result = await connection.execute(sql, binds, options);
-            
-            return { 
-                success: true, 
-                data: result 
+
+            return {
+                success: true,
+                data: result
             };
         } catch (err) {
 
             console.error(`[DB Error ${err.errorNum}]: ${err.message}`);
-            
-            return { 
-                success: false, 
-                message: mapOracleError(err) 
+
+            return {
+                success: false,
+                message: mapOracleError(err)
             };
         }
     });
-}
+};
 
-async function insertDemotable(id, name) {
-    const sql = `INSERT INTO DEMOTABLE (id, name) VALUES (:id, :name)`;
-    const binds = [id, name];
-    
 
-    const response = await executeQuery(sql, binds);
-
-    if (response.success) {
-        return { success: true, rowsAffected: response.data.rowsAffected };
-    } else {
-
-        return { success: false, error: response.message };
-    }
+module.exports = {
+    testOracleConnection,
+    fetchDemotableFromDb,
+    initiateDemotable,
+    insertDemotable,
+    updateNameDemotable,
+    countDemotable,
+    fetchVolunteers,
+    insertVolunteer,
+    updateVolunteer,
+    deleteVolunteer,
+    fetchVolunteerRelated,
+    fetchStaffMembers,
+    fetchRoles,
+    insertStaffMember,
+    updateStaffMember,
+    deleteStaffMember,
+    fetchSalaryByRole,
+    fetchRolesWithMinStaff,
+    executeDynamicSelection,
+    executeDynamicProjection,
 };

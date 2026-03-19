@@ -154,6 +154,21 @@ async function countDemotable() {
     }
 }
 
+async function fetchProjectedData() {
+    const selectedColumns = ['kitchen_name', 'capacity']; 
+    
+    const queryString = selectedColumns.join(',');
+    
+    const response = await fetch(`/api/soupkitchens/projection?columns=${queryString}`);
+    const result = await response.json();
+    
+    if (result.success) {
+        console.log("Data:", result.data);
+    } else {
+        console.error("Error:", result.message);
+    }
+}
+
 
 // ---------------------------------------------------------------
 // Initializes the webpage functionalities.
@@ -164,7 +179,7 @@ window.onload = function() {
     document.getElementById("resetDemotable").addEventListener("click", resetDemotable);
     document.getElementById("insertDemotable").addEventListener("submit", insertDemotable);
     document.getElementById("updataNameDemotable").addEventListener("submit", updateNameDemotable);
-    document.getElementById("countDemotable").addEventListener("click", countDemotable);
+    document.getElementById("countDemotable").addEventListener("click", countDemotable); 
 };
 
 // General function to refresh the displayed table data. 
