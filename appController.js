@@ -83,8 +83,26 @@ router.get('/volunteers', async (req, res) => {
 router.post('/volunteers', async (req, res) => {
     const { volunteerID, fullName, phone, dateJoined } = req.body;
     console.log(`[ACTION] insert volunteer id=${volunteerID} name=${fullName}`);
-    const result = await appService.insertVolunteer(volunteerID, fullName, phone, dateJoined);
-    result ? res.json({ success: true }) : res.status(500).json({ success: false });
+
+    try {
+        const result = await appService.insertVolunteer(volunteerID, fullName, phone, dateJoined);
+
+        if (result) {
+            return res.json({ success: true });
+        }
+
+        return res.status(400).json({
+            success: false,
+            message: 'Insert failed.'
+        });
+    } catch (err) {
+        console.error(err);
+
+        return res.status(400).json({
+            success: false,
+            message: err.message || 'Insert failed.'
+        });
+    }
 });
 
 router.put('/volunteers/:id', async (req, res) => {

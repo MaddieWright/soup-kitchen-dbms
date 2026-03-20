@@ -16,25 +16,65 @@ function DynamicInsertForm() {
         form.resetFields();
     }
 
+    function formatInsertError(serverMessage, currentRelation) {
+        const msg = (serverMessage || '').toLowerCase();
+         console.log(msg) 
+        if (msg.includes('unique constraint') || msg.includes('ora-00001')) {
+                  
+            if (currentRelation?.key === 'volunteer') {
+                return 'A volunteer with that Volunteer ID already exists. Please use a different Volunteer ID.';
+            }
+            if (currentRelation?.key === 'staff') {
+                return 'A staff member with that Volunteer ID already exists. Each volunteer can only appear once in Staff Member.';
+            }
+            return 'A record with that primary key already exists. Please use a different value.';
+        }
+
+        if (msg.includes('cannot insert null') || msg.includes('ora-01400')) {
+            return 'A required field is missing. Please fill in all required fields.';
+        }
+
+        if (msg.includes('check constraint') || msg.includes('ora-02290')) {
+            return 'One of the values entered is invalid. Please check the form fields and try again.';
+        }
+
+        if (msg.includes('parent key not found') || msg.includes('ora-02291')) {
+            return 'One of the referenced values does not exist. Please check the related ID or role and try again.';
+        }
+
+        if (msg.includes('child record found') || msg.includes('ora-02292')) {
+            return 'This action cannot be completed because related records still exist.';
+        }
+
+        return serverMessage || 'Insert failed.';
+    }
+
     async function handleSubmit(values) {
         if (!relation) return;
+
         setLoading(true);
         setError(null);
+
         try {
-            if (values.dateJoined) {
-                values.dateJoined = values.dateJoined.format('YYYY-MM-DD');
+            const payload = { ...values };
+
+            if (payload.dateJoined) {
+                payload.dateJoined = payload.dateJoined.format('YYYY-MM-DD');
             }
+
             const res = await fetch(relation.insertEndpoint, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(values),
+                body: JSON.stringify(payload),
             });
+
             const data = await res.json();
+
             if (data.success) {
                 message.success(`${relation.label} added successfully.`);
                 form.resetFields();
             } else {
-                setError(data.message || 'Insert failed.');
+                setError(formatInsertError(data.message, relation));
             }
         } catch {
             setError('Server error. Please try again.');
