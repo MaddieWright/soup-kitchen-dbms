@@ -182,15 +182,100 @@ async function updateVolunteer(volunteerID, fullName, phone) {
     }).catch(() => false);
 }
 
-async function deleteVolunteer(volunteerID) {
+async function deleteVolunteer(volunteerID, newManagerID) {
     return await withOracleDB(async (connection) => {
-        const result = await connection.execute(
-            `DELETE FROM Volunteer WHERE VolunteerID=:volunteerID`,
+        const volunteerCheck = await connection.execute(
+            `SELECT COUNT(*) AS COUNT
+             FROM Volunteer
+             WHERE VolunteerID = :id`,
+            [volunteerID],
+            { outFormat: oracledb.OUT_FORMAT_OBJECT }
+        );
+
+        if (volunteerCheck.rows[0].COUNT === 0) {
+            return { success: false, message: 'Volunteer not found.' };
+        }
+
+        const shiftCheck = await connection.execute(
+            `SELECT COUNT(*) AS COUNT
+             FROM Shift
+             WHERE ManagerID = :id`,
+            [volunteerID],
+            { outFormat: oracledb.OUT_FORMAT_OBJECT }
+        );
+
+        const managesShifts = shiftCheck.rows[0].COUNT > 0;
+
+        if (managesShifts) {
+            if (!newManagerID || !newManagerID.trim()) {
+                return {
+                    success: false,
+                    message: 'This volunteer manages shifts. Reassign those shifts to another volunteer before deletion.'
+                };
+            }
+
+            if (newManagerID === volunteerID) {
+                return {
+                    success: false,
+                    message: 'Replacement manager cannot be the same volunteer being deleted.'
+                };
+            }
+
+            // validation 
+            const replacementCheck = await connection.execute(
+                `SELECT COUNT(*) AS COUNT
+                 FROM Volunteer
+                 WHERE VolunteerID = :newManagerID`,
+                [newManagerID],
+                { outFormat: oracledb.OUT_FORMAT_OBJECT }
+            );
+
+            if (replacementCheck.rows[0].COUNT === 0) {
+                return {
+                    success: false,
+                    message: 'Replacement manager does not exist.'
+                };
+            }
+
+            const staffCheck = await connection.execute(
+                `SELECT COUNT(*) AS COUNT
+                 FROM StaffMember
+                 WHERE VolunteerID = :newManagerID`,
+                [newManagerID],
+                { outFormat: oracledb.OUT_FORMAT_OBJECT }
+            );
+
+            if (staffCheck.rows[0].COUNT === 0) {
+                return {
+                    success: false,
+                    message: 'Replacement manager must be a staff member.'
+                };
+            }
+
+            // we need to reassign shifts cuz shift depends on staff member 
+            await connection.execute(
+                `UPDATE Shift
+                 SET ManagerID = :newManagerID
+                 WHERE ManagerID = :oldManagerID`,
+                {
+                    newManagerID,
+                    oldManagerID: volunteerID
+                }
+            );
+        }
+        const deleteResult = await connection.execute(
+            `DELETE FROM Volunteer
+             WHERE VolunteerID = :id`,
             [volunteerID],
             { autoCommit: true }
         );
-        return result.rowsAffected && result.rowsAffected > 0;
-    }).catch(() => false);
+
+        if (deleteResult.rowsAffected === 0) {
+            return { success: false, message: 'Volunteer delete failed.' };
+        }
+
+        return { success: true };
+    });
 }
 
 async function fetchVolunteerRelated(volunteerID) {
