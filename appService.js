@@ -161,14 +161,21 @@ async function fetchVolunteers() {
 
 async function insertVolunteer(volunteerID, fullName, phone, dateJoined) {
     return await withOracleDB(async (connection) => {
-        const result = await connection.execute(
-            `INSERT INTO Volunteer (VolunteerID, FullName, Phone, DateJoined) 
-             VALUES (:volunteerID, :fullName, :phone, TO_DATE(:dateJoined, 'YYYY-MM-DD'))`,
-            [volunteerID, fullName, phone, dateJoined],
-            { autoCommit: true }
-        );
-        return result.rowsAffected && result.rowsAffected > 0;
-    }).catch(() => false);
+        const sql = `
+            INSERT INTO Volunteer (VolunteerID, FullName, Phone, DateJoined)
+            VALUES (:volunteerID, :fullName, :phone, :dateJoined)
+        `;
+
+        const binds = {
+            volunteerID,
+            fullName,
+            phone,
+            dateJoined: dateJoined ? new Date(dateJoined) : null
+        };
+
+        const result = await connection.execute(sql, binds, { autoCommit: true });
+        return result.rowsAffected > 0;
+    });
 }
 
 async function updateVolunteer(volunteerID, fullName, phone) {
