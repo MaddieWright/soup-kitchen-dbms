@@ -98,7 +98,6 @@ router.delete('/volunteers/:id', async (req, res) => {
     console.log(`[ACTION] delete volunteer id=${req.params.id}`);
     try {
         const { newManagerID } = req.body;
-
         const result = await appService.deleteVolunteer(req.params.id, newManagerID);
 
         if (result.success) {
@@ -111,7 +110,10 @@ router.delete('/volunteers/:id', async (req, res) => {
         }
     } catch (err) {
         console.error(err);
-        res.status(500).json({ success: false, message: err.message });
+        res.status(500).json({
+            success: false,
+            message: err.message
+        });
     }
 });
 

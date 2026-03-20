@@ -16,12 +16,19 @@ function DynamicDeletePanel() {
     const [deleting, setDeleting] = useState(false);
     const [deleteError, setDeleteError] = useState(null);
 
+    const [staffOptions, setStaffOptions] = useState([]);
+    const [loadingStaffOptions, setLoadingStaffOptions] = useState(false);
+    const [newManagerID, setNewManagerID] = useState(null);
+
     async function loadRows(rel) {
         setLoadingRows(true);
         setRows([]);
         setSelectedPk(null);
         setCascadeInfo(null);
         setDeleteError(null);
+        setNewManagerID(null);
+        setStaffOptions([]);
+
         try {
             const res = await fetch(rel.fetchEndpoint);
             const data = await res.json();
@@ -43,6 +50,9 @@ function DynamicDeletePanel() {
         setSelectedPk(pk);
         setCascadeInfo(null);
         setDeleteError(null);
+        setNewManagerID(null);
+        setStaffOptions([]);
+
         if (relation?.getCascadeInfo) {
             setLoadingCascade(true);
             try {
@@ -54,17 +64,94 @@ function DynamicDeletePanel() {
         }
     }
 
+    useEffect(() => {
+        async function loadStaffOptions() {
+            const needsVolunteerManagerReassignment =
+                relation?.key === 'volunteer' &&
+                cascadeInfo?.blocking &&
+                cascadeInfo?.requiresManagerReassignment;
+
+            if (!needsVolunteerManagerReassignment || !selectedPk) {
+                setStaffOptions([]);
+                return;
+            }
+
+            setLoadingStaffOptions(true);
+            try {
+                const res = await fetch('/api/staff');
+                const data = await res.json();
+
+                if (!data.success) {
+                    setStaffOptions([]);
+                    return;
+                }
+
+                const options = (data.data || []).map((row) => {
+                    // support either object rows or array rows
+                    const volunteerId =
+                        row.volunteerId ?? row.VOLUNTEERID ?? row[0];
+                    const role =
+                        row.role ?? row.ROLE ?? row[1];
+
+                    return {
+                        value: volunteerId,
+                        label: role
+                            ? `${volunteerId} (${role})`
+                            : `${volunteerId}`,
+                    };
+                }).filter(option => option.value !== selectedPk);
+
+                setStaffOptions(options);
+            } catch {
+                setStaffOptions([]);
+            } finally {
+                setLoadingStaffOptions(false);
+            }
+        }
+
+        loadStaffOptions();
+    }, [relation, cascadeInfo, selectedPk]);
+
     async function handleDelete() {
         setDeleting(true);
         setDeleteError(null);
+
         try {
-            const res = await fetch(relation.deleteEndpoint(selectedPk), { method: 'DELETE' });
+            const needsVolunteerManagerReassignment =
+                relation?.key === 'volunteer' &&
+                cascadeInfo?.blocking &&
+                cascadeInfo?.requiresManagerReassignment;
+
+            if (needsVolunteerManagerReassignment && !newManagerID) {
+                setDeleteError('Please choose a staff member to reassign managed shifts to.');
+                setDeleting(false);
+                return;
+            }
+
+            const fetchOptions = {
+                method: 'DELETE',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+            };
+
+            if (relation?.key === 'volunteer') {
+                fetchOptions.body = JSON.stringify({
+                    newManagerID: newManagerID || null,
+                });
+            }
+
+            const res = await fetch(relation.deleteEndpoint(selectedPk), fetchOptions);
             const data = await res.json();
+
             if (data.success) {
                 message.success(`${relation.label} deleted.`);
                 setModalOpen(false);
                 setSelectedPk(null);
                 setCascadeInfo(null);
+                setDeleteError(null);
+                setNewManagerID(null);
+                setStaffOptions([]);
                 loadRows(relation);
             } else {
                 setDeleteError(data.message || 'Delete failed.');
@@ -76,7 +163,10 @@ function DynamicDeletePanel() {
     }
 
     const cascadeItems = cascadeInfo?.items || [];
-    const isBlocking = cascadeInfo?.blocking;
+
+    const showReassignSelect =
+        relation?.key === 'volunteer' &&
+        cascadeInfo?.requiresManagerReassignment;
 
     return (
         <Space direction="vertical" style={{ width: '100%' }}>
@@ -102,6 +192,26 @@ function DynamicDeletePanel() {
                 <Alert type="error" showIcon message={deleteError} />
             )}
 
+            {showReassignSelect && (
+                <>
+                    <Alert
+                        type="error"
+                        showIcon
+                        message="This volunteer manages shifts"
+                        description="Reassign those shifts to another staff member before deletion."
+                    />
+
+                    <Select
+                        style={{ width: '100%' }}
+                        placeholder="Select staff member to reassign shifts to"
+                        value={newManagerID}
+                        onChange={setNewManagerID}
+                        loading={loadingStaffOptions}
+                        options={staffOptions}
+                    />
+                </>
+            )}
+
             {cascadeInfo && cascadeItems.length > 0 && (
                 <Alert
                     type="warning"
@@ -119,14 +229,14 @@ function DynamicDeletePanel() {
                 />
             )}
 
-            {cascadeInfo && cascadeItems.length === 0 && (
+            {cascadeInfo && cascadeItems.length === 0 && !showReassignSelect && (
                 <Alert type="info" showIcon message="No related records will be affected." />
             )}
 
             <Button
                 danger
                 type="primary"
-                disabled={!selectedPk || loadingCascade}
+                disabled={!selectedPk || loadingCascade || (showReassignSelect && staffOptions.length === 0)}
                 onClick={() => setModalOpen(true)}
                 block
             >
@@ -139,11 +249,18 @@ function DynamicDeletePanel() {
                 onOk={handleDelete}
                 onCancel={() => setModalOpen(false)}
                 okText="Yes, Delete"
-                okButtonProps={{ danger: true, loading: deleting }}
+                okButtonProps={{
+                    danger: true,
+                    loading: deleting,
+                    disabled: showReassignSelect && !newManagerID,
+                }}
             >
                 <p>Delete <strong>{selectedPk}</strong> from {relation?.label}?</p>
                 {cascadeItems.length > 0 && (
                     <p>This will also cascade-delete: {cascadeItems.join(', ')}.</p>
+                )}
+                {showReassignSelect && (
+                    <p>All managed shifts will be reassigned before deletion.</p>
                 )}
             </Modal>
         </Space>

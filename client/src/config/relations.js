@@ -26,14 +26,27 @@ export const RELATIONS = [
             { name: 'phone', label: 'Phone' },
         ],
         getDefaults: (row) => ({ fullName: row.fullName, phone: row.phone }),
-        getCascadeInfo: async (id) => {
-            const res = await fetch(`/api/volunteers/${encodeURIComponent(id)}/related`);
-            const data = await res.json();
-            const items = [];
-            if (data.staffMember) items.push('1 StaffMember record');
-            if (data.works?.length > 0) items.push(`${data.works.length} Works record(s)`);
-            return { items, blocking: false };
-        },
+       getCascadeInfo: async (id) => {
+    const res = await fetch(`/api/volunteers/${encodeURIComponent(id)}/related`);
+    const data = await res.json();
+
+    const items = [];
+    if (data.staffMember) items.push('1 StaffMember record');
+    if (data.works?.length > 0) items.push(`${data.works.length} Works record(s)`);
+
+    const managedShiftCount = data.managedShifts?.length || 0;
+
+    return {
+        items,
+        blocking: managedShiftCount > 0,
+        requiresManagerReassignment: managedShiftCount > 0,
+        managedShiftCount,
+        message:
+            managedShiftCount > 0
+                ? `This volunteer manages ${managedShiftCount} shift(s) and must be reassigned before deletion.`
+                : null,
+    };
+},
     },
     {
         key: 'staff',

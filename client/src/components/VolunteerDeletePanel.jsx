@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Alert, Button, Modal, Select, Space, Tag, Typography, message } from 'antd';
 import { WarningOutlined } from '@ant-design/icons';
 
@@ -10,9 +10,6 @@ function VolunteerDeletePanel({ volunteers, onSuccess }) {
   const [loadingRelated, setLoadingRelated] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
-
-  const [staffOptions, setStaffOptions] = useState([]);
-  const [loadingStaff, setLoadingStaff] = useState(false);
   const [newManagerID, setNewManagerID] = useState(undefined);
 
   async function handleSelect(id) {
@@ -24,17 +21,12 @@ function VolunteerDeletePanel({ volunteers, onSuccess }) {
     try {
       const res = await fetch(`/api/volunteers/${encodeURIComponent(id)}/related`);
       const data = await res.json();
-
-      setRelated({
-        staffMember: data.staffMember || null,
-        works: data.works || [],
-        managedShifts: data.managedShifts || [],
-      });
+      setRelated(data);
     } catch {
       setRelated({
         staffMember: null,
         works: [],
-        managedShifts: [],
+        managedShifts: []
       });
     } finally {
       setLoadingRelated(false);
@@ -44,66 +36,11 @@ function VolunteerDeletePanel({ volunteers, onSuccess }) {
   const managedShiftCount = related?.managedShifts?.length || 0;
   const needsReassignment = managedShiftCount > 0;
 
-  useEffect(() => {
-    async function loadStaff() {
-      if (!needsReassignment || !selectedId) {
-        setStaffOptions([]);
-        return;
-      }
-
-      setLoadingStaff(true);
-      try {
-        const res = await fetch('/api/staff');
-        const data = await res.json();
-
-        if (!data.success) {
-          setStaffOptions([]);
-          return;
-        }
-
-        const options = (data.data || [])
-          .filter(staff => {
-            const staffVolunteerId = staff.volunteerId || staff.VOLUNTEERID;
-            return staffVolunteerId !== selectedId;
-          })
-          .map(staff => {
-            const staffVolunteerId = staff.volunteerId || staff.VOLUNTEERID;
-            const role = staff.role || staff.ROLE;
-
-            const volunteer = volunteers.find(v => {
-              const volunteerId = v.volunteerId || v.VOLUNTEERID;
-              return volunteerId === staffVolunteerId;
-            });
-
-            const fullName =
-              volunteer?.fullName ||
-              volunteer?.FULLNAME ||
-              staff.fullName ||
-              staff.FULLNAME ||
-              staffVolunteerId;
-
-            return {
-              value: staffVolunteerId,
-              label: `${staffVolunteerId} — ${fullName}${role ? ` (${role})` : ''}`,
-            };
-          });
-
-        setStaffOptions(options);
-      } catch {
-        setStaffOptions([]);
-      } finally {
-        setLoadingStaff(false);
-      }
-    }
-
-    loadStaff();
-  }, [needsReassignment, selectedId, volunteers]);
-
   async function handleDelete() {
     if (!selectedId) return;
 
     if (needsReassignment && !newManagerID) {
-      message.error('Please choose a staff member to reassign managed shifts to.');
+      message.error('Please choose a replacement manager before deleting this volunteer.');
       return;
     }
 
@@ -127,13 +64,13 @@ function VolunteerDeletePanel({ volunteers, onSuccess }) {
         setSelectedId(null);
         setRelated(null);
         setNewManagerID(undefined);
-        setStaffOptions([]);
         onSuccess?.();
       } else {
         message.error(data.message || 'Delete failed.');
       }
-    } catch {
+    } catch (err) {
       message.error('Delete failed.');
+      console.log
     } finally {
       setDeleting(false);
     }
@@ -143,9 +80,14 @@ function VolunteerDeletePanel({ volunteers, onSuccess }) {
   if (related?.staffMember) cascadeItems.push('1 StaffMember record');
   if (related?.works?.length > 0) cascadeItems.push(`${related.works.length} Works record(s)`);
 
-  const selectedStaffLabel = useMemo(() => {
-    return staffOptions.find(option => option.value === newManagerID)?.label;
-  }, [staffOptions, newManagerID]);
+  const replacementOptions = useMemo(() => {
+    return volunteers
+      .filter(v => v.volunteerId !== selectedId)
+      .map(v => ({
+        value: v.volunteerId,
+        label: `${v.volunteerId} — ${v.fullName}`,
+      }));
+  }, [volunteers, selectedId]);
 
   return (
     <Space direction="vertical" style={{ width: '100%' }}>
@@ -156,8 +98,8 @@ function VolunteerDeletePanel({ volunteers, onSuccess }) {
         value={selectedId}
         loading={loadingRelated}
         options={volunteers.map(v => ({
-          value: v.volunteerId || v.VOLUNTEERID,
-          label: `${v.volunteerId || v.VOLUNTEERID} — ${v.fullName || v.FULLNAME}`,
+          value: v.volunteerId,
+          label: `${v.volunteerId} — ${v.fullName}`,
         }))}
       />
 
@@ -187,24 +129,16 @@ function VolunteerDeletePanel({ volunteers, onSuccess }) {
             <Space direction="vertical" size={8} style={{ width: '100%' }}>
               <Text>
                 This volunteer manages {managedShiftCount} shift{managedShiftCount === 1 ? '' : 's'}.
-                Select a staff member below to reassign all managed shifts before deletion.
+                You must choose a replacement manager before deleting them.
               </Text>
 
               <Select
                 style={{ width: '100%' }}
-                placeholder="Select staff member to reassign shifts to"
+                placeholder="Select replacement manager"
                 value={newManagerID}
                 onChange={setNewManagerID}
-                loading={loadingStaff}
-                options={staffOptions}
-                notFoundContent={loadingStaff ? 'Loading staff...' : 'No eligible staff members found'}
+                options={replacementOptions}
               />
-
-              {!loadingStaff && staffOptions.length === 0 && (
-                <Text type="danger">
-                  No replacement staff members are available, so this volunteer cannot be deleted right now.
-                </Text>
-              )}
             </Space>
           }
         />
@@ -217,7 +151,7 @@ function VolunteerDeletePanel({ volunteers, onSuccess }) {
       <Button
         danger
         type="primary"
-        disabled={!selectedId || loadingRelated || (needsReassignment && staffOptions.length === 0)}
+        disabled={!selectedId || loadingRelated}
         onClick={() => setModalOpen(true)}
         block
       >
@@ -233,7 +167,7 @@ function VolunteerDeletePanel({ volunteers, onSuccess }) {
         okButtonProps={{
           danger: true,
           loading: deleting,
-          disabled: needsReassignment && (!newManagerID || staffOptions.length === 0),
+          disabled: needsReassignment && !newManagerID,
         }}
       >
         <p>
@@ -241,15 +175,13 @@ function VolunteerDeletePanel({ volunteers, onSuccess }) {
         </p>
 
         {cascadeItems.length > 0 && (
-          <p>
-            This will also cascade-delete: {cascadeItems.join(', ')}.
-          </p>
+          <p>This will also cascade-delete: {cascadeItems.join(', ')}.</p>
         )}
 
         {needsReassignment && (
           <p>
-            All managed shifts will be reassigned to{' '}
-            <strong>{selectedStaffLabel || 'the selected staff member'}</strong> before deletion.
+            This volunteer manages {managedShiftCount} shift{managedShiftCount === 1 ? '' : 's'}.
+            A replacement manager is required before deletion.
           </p>
         )}
       </Modal>
