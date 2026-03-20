@@ -356,21 +356,101 @@ async function updateStaffMember(volunteerID, role, salary) {
     });
 }
 
-async function deleteStaffMember(volunteerID) {
+async function deleteStaffMember(volunteerID, newManagerID) {
     return await withOracleDB(async (connection) => {
-        const shiftCheck = await connection.execute(
-            `SELECT COUNT(*) FROM Shift WHERE ManagerID = :volunteerID`, [volunteerID]
+        const normalizedVolunteerID = volunteerID?.trim();
+        const normalizedNewManagerID = newManagerID?.trim();
+
+        const staffCheck = await connection.execute(
+            `SELECT COUNT(*) AS staff_count
+             FROM StaffMember
+             WHERE VolunteerID = :id`,
+            { id: normalizedVolunteerID },
+            { outFormat: oracledb.OUT_FORMAT_OBJECT }
         );
-        const count = shiftCheck.rows[0][0];
-        if (count > 0) {
-            throw new Error(`Cannot delete: this staff member manages ${count} shift(s). Reassign or delete those shifts first.`);
+
+        if (staffCheck.rows[0].STAFF_COUNT === 0) {
+            return { success: false, message: 'Staff member not found.' };
         }
-        const result = await connection.execute(
-            `DELETE FROM StaffMember WHERE VolunteerID=:volunteerID`,
-            [volunteerID],
-            { autoCommit: true }
+
+        const shiftCheck = await connection.execute(
+            `SELECT COUNT(*) AS shift_count
+             FROM Shift
+             WHERE ManagerID = :id`,
+            { id: normalizedVolunteerID },
+            { outFormat: oracledb.OUT_FORMAT_OBJECT }
         );
-        return result.rowsAffected && result.rowsAffected > 0;
+
+        const managesShifts = shiftCheck.rows[0].SHIFT_COUNT > 0;
+
+        if (managesShifts) {
+            if (!normalizedNewManagerID) {
+                return {
+                    success: false,
+                    message: 'This staff member manages shifts. Please choose another staff member to reassign them before deletion.'
+                };
+            }
+
+            if (normalizedNewManagerID === normalizedVolunteerID) {
+                return {
+                    success: false,
+                    message: 'Replacement manager cannot be the same staff member being deleted.'
+                };
+            }
+
+            const replacementStaffCheck = await connection.execute(
+                `SELECT COUNT(*) AS staff_count
+                 FROM StaffMember
+                 WHERE VolunteerID = :newManagerID`,
+                { newManagerID: normalizedNewManagerID },
+                { outFormat: oracledb.OUT_FORMAT_OBJECT }
+            );
+
+            if (replacementStaffCheck.rows[0].STAFF_COUNT === 0) {
+                return {
+                    success: false,
+                    message: 'Replacement manager must be an existing staff member.'
+                };
+            }
+
+            await connection.execute(
+                `UPDATE Shift
+                 SET ManagerID = :newManagerID
+                 WHERE ManagerID = :oldManagerID`,
+                {
+                    newManagerID: normalizedNewManagerID,
+                    oldManagerID: normalizedVolunteerID
+                }
+            );
+        }
+
+        const deleteResult = await connection.execute(
+            `DELETE FROM StaffMember
+             WHERE VolunteerID = :id`,
+            { id: normalizedVolunteerID }
+        );
+
+        if (deleteResult.rowsAffected === 0) {
+            return { success: false, message: 'Staff member delete failed.' };
+        }
+
+        await connection.commit();
+        return { success: true };
+    });
+}
+
+async function fetchStaffRelated(volunteerID) {
+    return await withOracleDB(async (connection) => {
+        const managedShiftsResult = await connection.execute(
+            `SELECT ShiftID, ManagerID
+             FROM Shift
+             WHERE ManagerID = :id`,
+            { id: volunteerID }
+        );
+
+        return {
+            managedShifts: managedShiftsResult.rows || [],
+        };
     });
 }
 
@@ -616,6 +696,7 @@ module.exports = {
     updateVolunteer,
     deleteVolunteer,
     fetchVolunteerRelated,
+    fetchStaffRelated,
     fetchStaffMembers,
     fetchRoles,
     insertStaffMember,

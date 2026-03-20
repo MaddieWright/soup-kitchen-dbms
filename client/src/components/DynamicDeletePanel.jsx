@@ -32,6 +32,7 @@ function DynamicDeletePanel() {
         try {
             const res = await fetch(rel.fetchEndpoint);
             const data = await res.json();
+
             if (data.success) {
                 setRows((data.data || []).map(rel.normalizeRow));
             }
@@ -66,12 +67,12 @@ function DynamicDeletePanel() {
 
     useEffect(() => {
         async function loadStaffOptions() {
-            const needsVolunteerManagerReassignment =
-                relation?.key === 'volunteer' &&
+            const needsManagerReassignment =
+                (relation?.key === 'volunteer' || relation?.key === 'staff') &&
                 cascadeInfo?.blocking &&
                 cascadeInfo?.requiresManagerReassignment;
 
-            if (!needsVolunteerManagerReassignment || !selectedPk) {
+            if (!needsManagerReassignment || !selectedPk) {
                 setStaffOptions([]);
                 return;
             }
@@ -86,20 +87,23 @@ function DynamicDeletePanel() {
                     return;
                 }
 
-                const options = (data.data || []).map((row) => {
-                    // support either object rows or array rows
-                    const volunteerId =
-                        row.volunteerId ?? row.VOLUNTEERID ?? row[0];
-                    const role =
-                        row.role ?? row.ROLE ?? row[1];
+                const options = (data.data || [])
+                    .map((row) => {
+                        const volunteerId =
+                            row.volunteerId ?? row.VOLUNTEERID ?? row[0];
+                        const fullName =
+                            row.fullName ?? row.FULLNAME ?? row[1];
+                        const role =
+                            row.role ?? row.ROLE ?? row[2];
 
-                    return {
-                        value: volunteerId,
-                        label: role
-                            ? `${volunteerId} (${role})`
-                            : `${volunteerId}`,
-                    };
-                }).filter(option => option.value !== selectedPk);
+                        return {
+                            value: volunteerId,
+                            label: fullName
+                                ? `${volunteerId} — ${fullName}${role ? ` (${role})` : ''}`
+                                : `${volunteerId}${role ? ` (${role})` : ''}`,
+                        };
+                    })
+                    .filter(option => option.value !== selectedPk);
 
                 setStaffOptions(options);
             } catch {
@@ -117,12 +121,12 @@ function DynamicDeletePanel() {
         setDeleteError(null);
 
         try {
-            const needsVolunteerManagerReassignment =
-                relation?.key === 'volunteer' &&
+            const needsManagerReassignment =
+                (relation?.key === 'volunteer' || relation?.key === 'staff') &&
                 cascadeInfo?.blocking &&
                 cascadeInfo?.requiresManagerReassignment;
 
-            if (needsVolunteerManagerReassignment && !newManagerID) {
+            if (needsManagerReassignment && !newManagerID) {
                 setDeleteError('Please choose a staff member to reassign managed shifts to.');
                 setDeleting(false);
                 return;
@@ -135,7 +139,7 @@ function DynamicDeletePanel() {
                 },
             };
 
-            if (relation?.key === 'volunteer') {
+            if (relation?.key === 'volunteer' || relation?.key === 'staff') {
                 fetchOptions.body = JSON.stringify({
                     newManagerID: newManagerID || null,
                 });
@@ -164,9 +168,13 @@ function DynamicDeletePanel() {
 
     const cascadeItems = cascadeInfo?.items || [];
 
+    const supportsManagerReassignment =
+        relation?.key === 'volunteer' || relation?.key === 'staff';
+
     const showReassignSelect =
-        relation?.key === 'volunteer' &&
-        cascadeInfo?.requiresManagerReassignment;
+        supportsManagerReassignment && cascadeInfo?.requiresManagerReassignment;
+
+    const relationLabelLower = relation?.label?.toLowerCase() || 'record';
 
     return (
         <Space direction="vertical" style={{ width: '100%' }}>
@@ -197,7 +205,7 @@ function DynamicDeletePanel() {
                     <Alert
                         type="error"
                         showIcon
-                        message="This volunteer manages shifts"
+                        message={`This ${relationLabelLower} manages shifts`}
                         description="Reassign those shifts to another staff member before deletion."
                     />
 
@@ -208,6 +216,7 @@ function DynamicDeletePanel() {
                         onChange={setNewManagerID}
                         loading={loadingStaffOptions}
                         options={staffOptions}
+                        notFoundContent={loadingStaffOptions ? 'Loading staff...' : 'No eligible staff members found'}
                     />
                 </>
             )}
@@ -256,9 +265,11 @@ function DynamicDeletePanel() {
                 }}
             >
                 <p>Delete <strong>{selectedPk}</strong> from {relation?.label}?</p>
+
                 {cascadeItems.length > 0 && (
                     <p>This will also cascade-delete: {cascadeItems.join(', ')}.</p>
                 )}
+
                 {showReassignSelect && (
                     <p>All managed shifts will be reassigned before deletion.</p>
                 )}

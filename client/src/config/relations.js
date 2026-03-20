@@ -49,43 +49,60 @@ export const RELATIONS = [
 },
     },
     {
-        key: 'staff',
-        label: 'Staff Member',
-        insertEndpoint: '/api/staff',
-        fetchEndpoint: '/api/staff',
-        updateEndpoint: (id) => `/api/staff/${encodeURIComponent(id)}`,
-        deleteEndpoint: (id) => `/api/staff/${encodeURIComponent(id)}`,
-        normalizeRow: (row) => ({
-            pk: row[0],
-            label: `${row[0]} — ${row[1]} (${row[2]})`,
-            role: row[2],
-            salary: row[3],
-        }),
-        insertFields: [
-            {
-                name: 'volunteerID',
-                label: 'Volunteer ID',
-                required: true,
-                fkNote: 'Must be an existing Volunteer ID.',
-            },
-            {
-                name: 'role',
-                label: 'Role',
-                required: true,
-                fkNote: 'Must exist in RoleAccess: Manager, Coordinator, Cook, Server, or Inventory.',
-            },
-            { name: 'salary', label: 'Salary', type: 'number' },
-        ],
-        updateFields: [
-            {
-                name: 'role',
-                label: 'Role',
-                required: true,
-                fkNote: 'Must exist in RoleAccess: Manager, Coordinator, Cook, Server, or Inventory.',
-            },
-            { name: 'salary', label: 'Salary', type: 'number' },
-        ],
-        getDefaults: (row) => ({ role: row.role, salary: row.salary }),
-        getCascadeInfo: null,
+    key: 'staff',
+    label: 'Staff Member',
+    insertEndpoint: '/api/staff',
+    fetchEndpoint: '/api/staff',
+    updateEndpoint: (id) => `/api/staff/${encodeURIComponent(id)}`,
+    deleteEndpoint: (id) => `/api/staff/${encodeURIComponent(id)}`,
+    normalizeRow: (row) => ({
+        pk: row[0],
+        label: `${row[0]} — ${row[1]} (${row[2]})`,
+        role: row[2],
+        salary: row[3],
+    }),
+    insertFields: [
+        {
+            name: 'volunteerID',
+            label: 'Volunteer ID',
+            required: true,
+            fkNote: 'Must be an existing Volunteer ID.',
+        },
+        {
+            name: 'role',
+            label: 'Role',
+            required: true,
+            fkNote: 'Must exist in RoleAccess: Manager, Coordinator, Cook, Server, or Inventory.',
+        },
+        { name: 'salary', label: 'Salary', type: 'number' },
+    ],
+    updateFields: [
+        {
+            name: 'role',
+            label: 'Role',
+            required: true,
+            fkNote: 'Must exist in RoleAccess: Manager, Coordinator, Cook, Server, or Inventory.',
+        },
+        { name: 'salary', label: 'Salary', type: 'number' },
+    ],
+    getDefaults: (row) => ({ role: row.role, salary: row.salary }),
+    getCascadeInfo: async (id) => {
+        const res = await fetch(`/api/staff/${encodeURIComponent(id)}/related`);
+        const data = await res.json();
+
+        const managedShiftCount = data.managedShifts?.length || 0;
+
+        return {
+            items: [],
+            blocking: managedShiftCount > 0,
+            requiresManagerReassignment: managedShiftCount > 0,
+            managedShiftCount,
+            message:
+                managedShiftCount > 0
+                    ? `This staff member manages ${managedShiftCount} shift(s) and must be reassigned before deletion.`
+                    : null,
+        };
     },
+},
+    
 ];

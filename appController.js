@@ -157,12 +157,32 @@ router.put('/staff/:id', async (req, res) => {
 router.delete('/staff/:id', async (req, res) => {
     console.log(`[ACTION] delete staff id=${req.params.id}`);
     try {
-        const result = await appService.deleteStaffMember(req.params.id);
-        result ? res.json({ success: true }) : res.status(500).json({ success: false, message: 'Delete failed.' });
+        const { newManagerID } = req.body;
+        const result = await appService.deleteStaffMember(req.params.id, newManagerID);
+
+        if (result.success) {
+            res.json({ success: true });
+        } else {
+            res.status(400).json({ success: false, message: result.message });
+        }
     } catch (err) {
         res.status(400).json({ success: false, message: err.message });
     }
 });
+
+router.get('/staff/:id/related', async (req, res) => {
+    try {
+        const related = await appService.fetchStaffRelated(req.params.id);
+        res.json(related);
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({
+            managedShifts: [],
+            message: err.message
+        });
+    }
+});
+
 
 router.get('/shift-types', async (_req, res) => {
     try {
