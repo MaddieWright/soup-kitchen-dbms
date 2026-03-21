@@ -1,4 +1,4 @@
-import { Card, Space, Typography } from 'antd';
+import { Card, Typography } from 'antd';
 
 const { Title, Paragraph } = Typography;
 
@@ -13,7 +13,7 @@ function PageSection({ title, description, extra, children }) {
       styles={{ body: { padding: 24 } }}
       extra={extra}
     >
-      <Space orientation="vertical" size={20} style={{ width: '100%' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 20, width: '100%' }}>
         <div>
           <Title level={4} style={{ marginBottom: 8 }}>
             {title}
@@ -26,7 +26,7 @@ function PageSection({ title, description, extra, children }) {
         </div>
 
         {children}
-      </Space>
+      </div>
     </Card>
   );
 }

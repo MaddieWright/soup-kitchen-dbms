@@ -1,4 +1,3 @@
-// main page for app 
 import { useEffect, useState } from 'react';
 
 import {
@@ -36,7 +35,6 @@ import {
 } from '@ant-design/icons';
 
 import PageSection from './components/PageSection';
-import Placeholder from './components/Placeholder';
 import QueryResultTable from './components/QueryResultTable';
 import DynamicInsertForm from './components/DynamicInsertForm';
 import DynamicDeletePanel from './components/DynamicDeletePanel';
@@ -814,7 +812,6 @@ const browseTab = (
 
     return (
         <AntApp>
-            {/* ALL THE HEADER STUFF  */}
             <Layout style={{ minHeight: '100vh', background: '#f5f7fb' }}>
                 <Header
                     style={{
@@ -868,7 +865,6 @@ const browseTab = (
                             </Row>
                         </Card>
 
-                        {/* CONTENT FOR THE TABS ETC  */}
                         <Card
                             style={{
                                 borderRadius: 16,
