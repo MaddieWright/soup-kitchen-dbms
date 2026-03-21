@@ -258,6 +258,8 @@ function App() {
     const [selTable, setSelTable] = useState('Volunteer');
     const [selConditions, setSelConditions] = useState([]);
     const [selLoading, setSelLoading] = useState(false);
+    const [selRan, setSelRan] = useState(false);
+    const [selError, setSelError] = useState(null);
     
     const handleAddCondition = () => setSelConditions([...selConditions, { column: TABLE_SCHEMA[selTable][0], operator: '=', value: '', connector: 'AND' }]);
     const handleRemoveCondition = (index) => setSelConditions(selConditions.filter((_, i) => i !== index));
@@ -269,6 +271,7 @@ function App() {
 
     const handleRunSelection = async () => {
         setSelLoading(true);
+        setSelError(null);
         try {
             const res = await fetch('/api/selection', {
                 method: 'POST',
@@ -283,13 +286,20 @@ function App() {
                     TABLE_SCHEMA[selTable].forEach((col, j) => { rowObj[col] = row[j]; });
                     return rowObj;
                 }));
+                setSelRan(true);
+            } else {
+                setSelError(data.error || 'Query failed.');
             }
+        } catch (e) {
+            setSelError('An unexpected error occurred.');
         } finally { setSelLoading(false); }
     };
 
     const [projTable, setProjTable] = useState('Volunteer');
     const [projAttributes, setProjAttributes] = useState([...TABLE_SCHEMA['Volunteer']]);
     const [projLoading, setProjLoading] = useState(false);
+    const [projRan, setProjRan] = useState(false);
+    const [projError, setProjError] = useState(null);
 
     useEffect(() => setProjAttributes([...TABLE_SCHEMA[projTable]]), [projTable]);
 
@@ -304,6 +314,7 @@ function App() {
 
     const handleRunProjection = async () => {
         setProjLoading(true);
+        setProjError(null);
         try {
             const res = await fetch('/api/projection', {
                 method: 'POST',
@@ -318,7 +329,12 @@ function App() {
                     projAttributes.forEach((col, j) => { rowObj[col] = row[j]; });
                     return rowObj;
                 }));
+                setProjRan(true);
+            } else {
+                setProjError(data.error || 'Query failed.');
             }
+        } catch (e) {
+            setProjError('An unexpected error occurred.');
         } finally { setProjLoading(false); }
     };
 
@@ -332,72 +348,101 @@ const browseTab = (
             <Row gutter={[16, 16]}>
 
                 <Col xs={24} xl={8} style={{ display: 'flex' }}>
-                    <Card title={<><FilterOutlined /> Selection</>} style={{ borderRadius: 14, width: '100%' }}>
-                        <Space direction="vertical" style={{ width: '100%' }}>
-                            <Select value={selTable} onChange={(val) => { setSelTable(val); setSelConditions([]); }} style={{ width: '100%' }}>
-                                {Object.keys(TABLE_SCHEMA).map(t => <Select.Option key={t} value={t}>{t}</Select.Option>)}
-                            </Select>
-
-                            {selConditions.map((cond, index) => (
-                                <div key={index} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', background: '#fafafa', padding: 8, borderRadius: 8 }}>
-                                    <Select size="small" value={cond.column} onChange={(val) => handleConditionChange(index, 'column', val)} style={{ width: 100 }}>
-                                        {TABLE_SCHEMA[selTable].map(col => <Select.Option key={col} value={col}>{col}</Select.Option>)}
-                                    </Select>
-                                    <Select size="small" value={cond.operator} onChange={(val) => handleConditionChange(index, 'operator', val)} style={{ width: 60 }}>
-                                        {['=', '!=', '>', '<', '>=', '<=', 'LIKE'].map(op => <Select.Option key={op} value={op}>{op}</Select.Option>)}
-                                    </Select>
-                                    <Input size="small" value={cond.value} onChange={(e) => handleConditionChange(index, 'value', e.target.value)} placeholder="Value" style={{ width: 80, flex: 1 }} />
-                                    
-                                    <MinusCircleOutlined onClick={() => handleRemoveCondition(index)} style={{ color: 'red', marginTop: 6 }} />
-                                    
-                                    {index < selConditions.length - 1 && (
-                                        <Select size="small" value={cond.connector} onChange={(val) => handleConditionChange(index, 'connector', val)} style={{ width: 70 }}>
-                                            <Select.Option value="AND">AND</Select.Option><Select.Option value="OR">OR</Select.Option>
+                    <Card
+                        title={
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                                <FilterOutlined />
+                                Selection
+                            </span>
+                        }
+                        style={{ borderRadius: 14, width: '100%', height: '100%', display: 'flex', flexDirection: 'column' }}
+                        styles={{ body: { padding: 20, display: 'flex', flexDirection: 'column', flex: 1 } }}
+                    >
+                        <div style={{ flex: 1 }}>
+                            <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
+                                Filter rows from a table by adding one or more conditions.
+                                Only records matching all specified criteria will be returned.
+                            </Text>
+                            <Space direction="vertical" style={{ width: '100%' }}>
+                                <Select value={selTable} onChange={(val) => { setSelTable(val); setSelConditions([]); }} style={{ width: '100%' }}>
+                                    {Object.keys(TABLE_SCHEMA).map(t => <Select.Option key={t} value={t}>{t}</Select.Option>)}
+                                </Select>
+                                {selConditions.map((cond, index) => (
+                                    <div key={index} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', background: '#fafafa', padding: 8, borderRadius: 8 }}>
+                                        <Select size="small" value={cond.column} onChange={(val) => handleConditionChange(index, 'column', val)} style={{ width: 100 }}>
+                                            {TABLE_SCHEMA[selTable].map(col => <Select.Option key={col} value={col}>{col}</Select.Option>)}
                                         </Select>
-                                    )}
-                                </div>
-                            ))}
-
-                            <Space>
+                                        <Select size="small" value={cond.operator} onChange={(val) => handleConditionChange(index, 'operator', val)} style={{ width: 60 }}>
+                                            {['=', '!=', '>', '<', '>=', '<=', 'LIKE'].map(op => <Select.Option key={op} value={op}>{op}</Select.Option>)}
+                                        </Select>
+                                        <Input size="small" value={cond.value} onChange={(e) => handleConditionChange(index, 'value', e.target.value)} placeholder="Value" style={{ width: 80, flex: 1 }} />
+                                        <MinusCircleOutlined onClick={() => handleRemoveCondition(index)} style={{ color: 'red', marginTop: 6 }} />
+                                        {index < selConditions.length - 1 && (
+                                            <Select size="small" value={cond.connector} onChange={(val) => handleConditionChange(index, 'connector', val)} style={{ width: 70 }}>
+                                                <Select.Option value="AND">AND</Select.Option><Select.Option value="OR">OR</Select.Option>
+                                            </Select>
+                                        )}
+                                    </div>
+                                ))}
                                 <Button type="dashed" size="small" onClick={handleAddCondition} icon={<PlusOutlined />}>Add Condition</Button>
-                                <Button type="primary" size="small" loading={selLoading} onClick={handleRunSelection}>Run Query</Button>
                             </Space>
-                        </Space>
+                        </div>
+                        <div style={{ minHeight: 40, marginTop: 8, marginBottom: 8 }}>
+                            {selError && <Alert type="error" showIcon message={selError} />}
+                            {selRan && !selError && <Text type="success">Results updated in the table below.</Text>}
+                        </div>
+                        <Button type="primary" block loading={selLoading} onClick={handleRunSelection}>Run Query</Button>
                     </Card>
                 </Col>
 
                 <Col xs={24} xl={8} style={{ display: 'flex' }}>
-                    <Card title={<><TableOutlined /> Projection</>} style={{ borderRadius: 14, width: '100%' }}>
-                        <Space direction="vertical" style={{ width: '100%' }}>
-                            <Select value={projTable} onChange={setProjTable} style={{ width: '100%' }}>
-                                {Object.keys(TABLE_SCHEMA).map(t => <Select.Option key={t} value={t}>{t}</Select.Option>)}
-                            </Select>
-
-                            <List
-                                size="small"
-                                bordered
-                                dataSource={projAttributes}
-                                renderItem={(item, index) => (
-                                    <List.Item
-                                        actions={[
-                                            <Button size="small" icon={<UpOutlined />} disabled={index === 0} onClick={() => moveProjItem(index, 'UP')} />,
-                                            <Button size="small" icon={<DownOutlined />} disabled={index === projAttributes.length - 1} onClick={() => moveProjItem(index, 'DOWN')} />,
-                                            <Button size="small" danger icon={<MinusCircleOutlined />} onClick={() => toggleProjItem(item)} />
-                                        ]}
-                                    >
-                                        {item}
-                                    </List.Item>
-                                )}
-                            />
-                            
-                            <Space style={{ flexWrap: 'wrap' }}>
-                                {TABLE_SCHEMA[projTable].filter(col => !projAttributes.includes(col)).map(col => (
-                                    <Button key={col} size="small" type="dashed" onClick={() => toggleProjItem(col)}>+ {col}</Button>
-                                ))}
+                    <Card
+                        title={
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                                <TableOutlined />
+                                Projection
+                            </span>
+                        }
+                        style={{ borderRadius: 14, width: '100%', height: '100%', display: 'flex', flexDirection: 'column' }}
+                        styles={{ body: { padding: 20, display: 'flex', flexDirection: 'column', flex: 1 } }}
+                    >
+                        <div style={{ flex: 1 }}>
+                            <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
+                                Choose which columns to include in the results and reorder them
+                                as needed. Remove columns you don't need to simplify the output.
+                            </Text>
+                            <Space direction="vertical" style={{ width: '100%' }}>
+                                <Select value={projTable} onChange={setProjTable} style={{ width: '100%' }}>
+                                    {Object.keys(TABLE_SCHEMA).map(t => <Select.Option key={t} value={t}>{t}</Select.Option>)}
+                                </Select>
+                                <List
+                                    size="small"
+                                    bordered
+                                    dataSource={projAttributes}
+                                    renderItem={(item, index) => (
+                                        <List.Item
+                                            actions={[
+                                                <Button size="small" icon={<UpOutlined />} disabled={index === 0} onClick={() => moveProjItem(index, 'UP')} />,
+                                                <Button size="small" icon={<DownOutlined />} disabled={index === projAttributes.length - 1} onClick={() => moveProjItem(index, 'DOWN')} />,
+                                                <Button size="small" danger icon={<MinusCircleOutlined />} onClick={() => toggleProjItem(item)} />
+                                            ]}
+                                        >
+                                            {item}
+                                        </List.Item>
+                                    )}
+                                />
+                                <Space style={{ flexWrap: 'wrap' }}>
+                                    {TABLE_SCHEMA[projTable].filter(col => !projAttributes.includes(col)).map(col => (
+                                        <Button key={col} size="small" type="dashed" onClick={() => toggleProjItem(col)}>+ {col}</Button>
+                                    ))}
+                                </Space>
                             </Space>
-
-                            <Button type="primary" size="small" loading={projLoading} onClick={handleRunProjection}>Run Query</Button>
-                        </Space>
+                        </div>
+                        <div style={{ minHeight: 40, marginTop: 8, marginBottom: 8 }}>
+                            {projError && <Alert type="error" showIcon message={projError} />}
+                            {projRan && !projError && <Text type="success">Results updated in the table below.</Text>}
+                        </div>
+                        <Button type="primary" block loading={projLoading} onClick={handleRunProjection}>Run Query</Button>
                     </Card>
                 </Col>
 
@@ -446,12 +491,12 @@ const browseTab = (
                 title={
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                         <TableOutlined />
-                        {joinRan ? 'Query Results' : 'All Volunteers'}
+                        {(joinRan || selRan || projRan) ? 'Query Results' : 'All Volunteers'}
                     </span>
                 }
                 extra={
                     <Text type="secondary" style={{ fontSize: 12 }}>
-                        {joinRan
+                        {(joinRan || selRan || projRan)
                             ? 'Showing results from the last query run above.'
                             : 'Showing all volunteers by default - run a query above to filter results.'}
                     </Text>
