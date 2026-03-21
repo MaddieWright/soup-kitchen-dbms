@@ -126,19 +126,6 @@ function App() {
         checkDbConnection();
     }, []);
 
-    const demoColumns = [
-        {
-            title: 'Column A',
-            dataIndex: 'colA',
-            key: 'colA',
-        },
-        {
-            title: 'Column B',
-            dataIndex: 'colB',
-            key: 'colB',
-        },
-    ];
-
     const tabLabelStyle = {
         display: 'inline-flex',
         alignItems: 'center',
@@ -151,7 +138,7 @@ function App() {
     // i think that when making the actual forms it will be good to follow the same structure to make things clean. 
     // i also chose to group these kinda arbitrarily so feel free to change groupings if it makes more sense 
     const manageTab = (
-        <Space orientation="vertical" size={20} style={{ width: '100%' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 20, width: '100%' }}>
             <PageSection
                 title="Manage Records"
                 description="Create, edit, and remove records from the system."
@@ -166,6 +153,7 @@ function App() {
                                 </span>
                             }
                             style={{ borderRadius: 14, minHeight: 200 }}
+                            styles={{ body: { padding: 20 } }}
                         >
                             <DynamicInsertForm />
                         </Card>
@@ -180,6 +168,7 @@ function App() {
                                 </span>
                             }
                             style={{ borderRadius: 14, minHeight: 200 }}
+                            styles={{ body: { padding: 20 } }}
                         >
                             <DynamicUpdatePanel />
                         </Card>
@@ -194,13 +183,14 @@ function App() {
                                 </span>
                             }
                             style={{ borderRadius: 14, minHeight: 200 }}
+                            styles={{ body: { padding: 20 } }}
                         >
                             <DynamicDeletePanel />
                         </Card>
                     </Col>
                 </Row>
             </PageSection>
-        </Space>
+        </div>
     );
 
 
@@ -209,6 +199,7 @@ function App() {
     const [joinLoading, setJoinLoading] = useState(false);
     const [joinError, setJoinError] = useState(null);
     const [joinRan, setJoinRan] = useState(false);
+    const [browseQueryLabel, setBrowseQueryLabel] = useState(null);
 
     async function fetchVolunteersByShiftType() {
         if (!shiftTypeInput) {
@@ -233,6 +224,7 @@ function App() {
                     location: row[6],
                 }));
                 setJoinRan(true);
+                setBrowseQueryLabel(`Join - Volunteers for shift type: ${shiftTypeInput}`);
                 setQueryResultColumns([
                     { title: 'Volunteer ID', dataIndex: 'volunteerID', key: 'volunteerID' },
                     { title: 'Name', dataIndex: 'fullName', key: 'fullName' },
@@ -255,13 +247,13 @@ function App() {
         }
     }
 
-    const [selTable, setSelTable] = useState('Volunteer');
+    const [selTable, setSelTable] = useState(null);
     const [selConditions, setSelConditions] = useState([]);
     const [selLoading, setSelLoading] = useState(false);
     const [selRan, setSelRan] = useState(false);
     const [selError, setSelError] = useState(null);
-    
-    const handleAddCondition = () => setSelConditions([...selConditions, { column: TABLE_SCHEMA[selTable][0], operator: '=', value: '', connector: 'AND' }]);
+
+    const handleAddCondition = () => { if (selTable) setSelConditions([...selConditions, { column: TABLE_SCHEMA[selTable][0], operator: '=', value: '', connector: 'AND' }]); };
     const handleRemoveCondition = (index) => setSelConditions(selConditions.filter((_, i) => i !== index));
     const handleConditionChange = (index, field, value) => {
         const newConditions = [...selConditions];
@@ -287,6 +279,7 @@ function App() {
                     return rowObj;
                 }));
                 setSelRan(true);
+                setBrowseQueryLabel(`Selection - ${selTable}${selConditions.length > 0 ? ` (${selConditions.length} condition${selConditions.length > 1 ? 's' : ''})` : ''}`);
             } else {
                 setSelError(data.error || 'Query failed.');
             }
@@ -295,13 +288,13 @@ function App() {
         } finally { setSelLoading(false); }
     };
 
-    const [projTable, setProjTable] = useState('Volunteer');
-    const [projAttributes, setProjAttributes] = useState([...TABLE_SCHEMA['Volunteer']]);
+    const [projTable, setProjTable] = useState(null);
+    const [projAttributes, setProjAttributes] = useState([]);
     const [projLoading, setProjLoading] = useState(false);
     const [projRan, setProjRan] = useState(false);
     const [projError, setProjError] = useState(null);
 
-    useEffect(() => setProjAttributes([...TABLE_SCHEMA[projTable]]), [projTable]);
+    useEffect(() => { if (projTable) setProjAttributes([...TABLE_SCHEMA[projTable]]); else setProjAttributes([]); }, [projTable]);
 
     const moveProjItem = (index, direction) => {
         const newOrder = [...projAttributes];
@@ -330,6 +323,7 @@ function App() {
                     return rowObj;
                 }));
                 setProjRan(true);
+                setBrowseQueryLabel(`Projection - ${projTable} (${projAttributes.length} column${projAttributes.length !== 1 ? 's' : ''})`);
             } else {
                 setProjError(data.error || 'Query failed.');
             }
@@ -340,7 +334,7 @@ function App() {
 
 // all the items in the browse and search tab -> selection, projection, and join. i grouped them this way so we'd only have 1 query results table between all the tabs
 const browseTab = (
-    <Space orientation="vertical" size={20} style={{ width: '100%' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 20, width: '100%' }}>
         <PageSection
             title="Browse & Search"
             description="Display and filter records in simple, user-friendly views."
@@ -359,12 +353,11 @@ const browseTab = (
                         styles={{ body: { padding: 20, display: 'flex', flexDirection: 'column', flex: 1 } }}
                     >
                         <div style={{ flex: 1 }}>
-                            <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
-                                Filter rows from a table by adding one or more conditions.
-                                Only records matching all specified criteria will be returned.
+                            <Text type="secondary" style={{ display: 'block', marginBottom: 12, minHeight: 44 }}>
+                                Filter rows from a table using one or more field conditions.
                             </Text>
-                            <Space direction="vertical" style={{ width: '100%' }}>
-                                <Select value={selTable} onChange={(val) => { setSelTable(val); setSelConditions([]); }} style={{ width: '100%' }}>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                                <Select value={selTable || undefined} placeholder="Choose a relation to filter..." onChange={(val) => { setSelTable(val); setSelConditions([]); }} style={{ width: '100%' }}>
                                     {Object.keys(TABLE_SCHEMA).map(t => <Select.Option key={t} value={t}>{t}</Select.Option>)}
                                 </Select>
                                 {selConditions.map((cond, index) => (
@@ -385,7 +378,7 @@ const browseTab = (
                                     </div>
                                 ))}
                                 <Button type="dashed" size="small" onClick={handleAddCondition} icon={<PlusOutlined />}>Add Condition</Button>
-                            </Space>
+                            </div>
                         </div>
                         <div style={{ minHeight: 40, marginTop: 8, marginBottom: 8 }}>
                             {selError && <Alert type="error" showIcon message={selError} />}
@@ -407,36 +400,37 @@ const browseTab = (
                         styles={{ body: { padding: 20, display: 'flex', flexDirection: 'column', flex: 1 } }}
                     >
                         <div style={{ flex: 1 }}>
-                            <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
-                                Choose which columns to include in the results and reorder them
-                                as needed. Remove columns you don't need to simplify the output.
+                            <Text type="secondary" style={{ display: 'block', marginBottom: 12, minHeight: 44 }}>
+                                Choose and reorder which columns to show in the results.
                             </Text>
-                            <Space direction="vertical" style={{ width: '100%' }}>
-                                <Select value={projTable} onChange={setProjTable} style={{ width: '100%' }}>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                                <Select value={projTable || undefined} placeholder="Choose a relation to project..." onChange={setProjTable} style={{ width: '100%' }}>
                                     {Object.keys(TABLE_SCHEMA).map(t => <Select.Option key={t} value={t}>{t}</Select.Option>)}
                                 </Select>
-                                <List
-                                    size="small"
-                                    bordered
-                                    dataSource={projAttributes}
-                                    renderItem={(item, index) => (
-                                        <List.Item
-                                            actions={[
-                                                <Button size="small" icon={<UpOutlined />} disabled={index === 0} onClick={() => moveProjItem(index, 'UP')} />,
-                                                <Button size="small" icon={<DownOutlined />} disabled={index === projAttributes.length - 1} onClick={() => moveProjItem(index, 'DOWN')} />,
-                                                <Button size="small" danger icon={<MinusCircleOutlined />} onClick={() => toggleProjItem(item)} />
-                                            ]}
-                                        >
-                                            {item}
-                                        </List.Item>
-                                    )}
-                                />
-                                <Space style={{ flexWrap: 'wrap' }}>
-                                    {TABLE_SCHEMA[projTable].filter(col => !projAttributes.includes(col)).map(col => (
-                                        <Button key={col} size="small" type="dashed" onClick={() => toggleProjItem(col)}>+ {col}</Button>
-                                    ))}
-                                </Space>
-                            </Space>
+                                {projTable && <>
+                                    <List
+                                        size="small"
+                                        bordered
+                                        dataSource={projAttributes}
+                                        renderItem={(item, index) => (
+                                            <List.Item
+                                                actions={[
+                                                    <Button size="small" icon={<UpOutlined />} disabled={index === 0} onClick={() => moveProjItem(index, 'UP')} />,
+                                                    <Button size="small" icon={<DownOutlined />} disabled={index === projAttributes.length - 1} onClick={() => moveProjItem(index, 'DOWN')} />,
+                                                    <Button size="small" danger icon={<MinusCircleOutlined />} onClick={() => toggleProjItem(item)} />
+                                                ]}
+                                            >
+                                                {item}
+                                            </List.Item>
+                                        )}
+                                    />
+                                    <Space style={{ flexWrap: 'wrap' }}>
+                                        {TABLE_SCHEMA[projTable].filter(col => !projAttributes.includes(col)).map(col => (
+                                            <Button key={col} size="small" type="dashed" onClick={() => toggleProjItem(col)}>+ {col}</Button>
+                                        ))}
+                                    </Space>
+                                </>}
+                            </div>
                         </div>
                         <div style={{ minHeight: 40, marginTop: 8, marginBottom: 8 }}>
                             {projError && <Alert type="error" showIcon message={projError} />}
@@ -458,9 +452,8 @@ const browseTab = (
                         styles={{ body: { padding: 20, display: 'flex', flexDirection: 'column', flex: 1 } }}
                     >
                         <div style={{ flex: 1 }}>
-                            <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
-                                Find volunteers and the shifts they worked, filtered by shift type
-                                (joins Volunteer, Works, and Shift).
+                            <Text type="secondary" style={{ display: 'block', marginBottom: 12, minHeight: 44 }}>
+                                Find volunteers and their shifts, filtered by shift type.
                             </Text>
                             <Select
                                 placeholder="Select a shift type"
@@ -491,7 +484,7 @@ const browseTab = (
                 title={
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                         <TableOutlined />
-                        {(joinRan || selRan || projRan) ? 'Query Results' : 'All Volunteers'}
+                        {browseQueryLabel ? `Results: ${browseQueryLabel}` : 'All Volunteers'}
                     </span>
                 }
                 extra={
@@ -504,19 +497,29 @@ const browseTab = (
                 style={{ borderRadius: 14, marginTop: 8 }}
                 styles={{ body: { padding: 20 } }}
             >
-                <QueryResultTable
-                    columns={queryResultColumns}
-                    data={queryResultData}
-                    emptyMessage={queryResultEmpty}
-                    scroll={queryResultScroll}
-                />
+                {(joinRan || selRan || projRan) && queryResultData.length === 0 ? (
+                    <Alert
+                        type="info"
+                        showIcon
+                        message="No results"
+                        description={queryResultEmpty}
+                    />
+                ) : (
+                    <QueryResultTable
+                        columns={queryResultColumns}
+                        data={queryResultData}
+                        emptyMessage={queryResultEmpty}
+                        scroll={queryResultScroll}
+                    />
+                )}
             </Card>
         </PageSection>
-    </Space>
+    </div>
 );
 
     // Shared analytics results panel state
     const [analyticsResult, setAnalyticsResult] = useState(null); // null = no query run yet
+    const [analyticsLastRan, setAnalyticsLastRan] = useState(null);
 
     const [salaryByRoleLoading, setSalaryByRoleLoading] = useState(false);
     const [salaryByRoleError, setSalaryByRoleError] = useState(null);
@@ -524,10 +527,12 @@ const browseTab = (
     async function fetchSalaryByRole() {
         setSalaryByRoleLoading(true);
         setSalaryByRoleError(null);
+        setAnalyticsLastRan(null);
         try {
             const res = await fetch('/api/analytics/salary-by-role');
             const data = await res.json();
             if (data.success) {
+                setAnalyticsLastRan('groupby');
                 setAnalyticsResult({
                     label: 'Group By - Salary Stats by Role',
                     columns: [
@@ -541,9 +546,9 @@ const browseTab = (
                         key: i,
                         role: row[0],
                         staffCount: row[1],
-                        avgSalary: row[2] != null ? row[2] : '—',
-                        minSalary: row[3] != null ? row[3] : '—',
-                        maxSalary: row[4] != null ? row[4] : '—',
+                        avgSalary: row[2] != null ? row[2] : '-',
+                        minSalary: row[3] != null ? row[3] : '-',
+                        maxSalary: row[4] != null ? row[4] : '-',
                     })),
                     emptyMessage: 'No staff members found.',
                     scroll: { x: true },
@@ -565,10 +570,12 @@ const browseTab = (
     async function fetchRolesMinStaff() {
         setRolesMinStaffLoading(true);
         setRolesMinStaffError(null);
+        setAnalyticsLastRan(null);
         try {
             const res = await fetch(`/api/analytics/roles-min-staff?minCount=${minStaffCount}`);
             const data = await res.json();
             if (data.success) {
+                setAnalyticsLastRan('having');
                 setAnalyticsResult({
                     label: `Having - Roles with At Least ${minStaffCount} Staff`,
                     columns: [
@@ -580,7 +587,7 @@ const browseTab = (
                         key: i,
                         role: row[0],
                         staffCount: row[1],
-                        avgSalary: row[2] != null ? row[2] : '—',
+                        avgSalary: row[2] != null ? row[2] : '-',
                     })),
                     emptyMessage: 'No roles match this filter.',
                 });
@@ -600,10 +607,12 @@ const browseTab = (
     async function fetchNestedAboveAvg() {
         setNestedAboveAvgLoading(true);
         setNestedAboveAvgError(null);
+        setAnalyticsLastRan(null);
         try {
             const res = await fetch('/api/analytics/nested-above-avg-salary');
             const data = await res.json();
             if (data.success) {
+                setAnalyticsLastRan('nested');
                 setAnalyticsResult({
                     label: 'Nested Aggregation - Roles Above Overall Avg Salary',
                     columns: [
@@ -615,7 +624,7 @@ const browseTab = (
                         key: i,
                         role: row[0],
                         staffCount: row[1],
-                        avgSalary: row[2] != null ? row[2] : '—',
+                        avgSalary: row[2] != null ? row[2] : '-',
                     })),
                     emptyMessage: 'No roles above the average salary.',
                 });
@@ -635,10 +644,12 @@ const browseTab = (
     async function fetchDivisionAllShiftTypes() {
         setDivisionLoading(true);
         setDivisionError(null);
+        setAnalyticsLastRan(null);
         try {
             const res = await fetch('/api/analytics/division-all-shift-types');
             const data = await res.json();
             if (data.success) {
+                setAnalyticsLastRan('division');
                 setAnalyticsResult({
                     label: 'Division - Volunteers Who Worked Every Shift Type',
                     columns: [
@@ -664,12 +675,12 @@ const browseTab = (
 
     // all the items in the analytics tab -> group by, having, nested, and division.
     const analyticsTab = (
-        <Space orientation="vertical" size={20} style={{ width: '100%' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 20, width: '100%' }}>
             <PageSection
                 title="Advanced Analytics"
                 description="Select a query type, configure any inputs, then run it. Results appear in the panel below."
             >
-                {/* Query selector cards — compact, no inline results */}
+                {/* Query selector cards - compact, no inline results */}
                 <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
                     <Col xs={24} sm={12} xl={6} style={{ display: 'flex' }}>
                         <Card
@@ -677,11 +688,14 @@ const browseTab = (
                             style={{ borderRadius: 14, width: '100%', height: '100%', display: 'flex', flexDirection: 'column' }}
                             styles={{ body: { padding: 16, display: 'flex', flexDirection: 'column', flex: 1 } }}
                         >
-                            <Text type="secondary" style={{ display: 'block', fontSize: 12, flex: 1 }}>
-                                Salary stats (avg, min, max) for each staff role.
-                            </Text>
+                            <div style={{ flex: 1 }}>
+                                <Text type="secondary" style={{ display: 'block', fontSize: 12, marginBottom: 8 }}>
+                                    Salary stats (avg, min, max) for each staff role.
+                                </Text>
+                            </div>
                             <div style={{ minHeight: 40, marginBottom: 8 }}>
                                 {salaryByRoleError && <Alert type="error" showIcon message={salaryByRoleError} />}
+                                {analyticsLastRan === 'groupby' && !salaryByRoleError && <Text type="success">Results updated in the table below.</Text>}
                             </div>
                             <Button type="primary" block loading={salaryByRoleLoading} onClick={fetchSalaryByRole}>
                                 Run Query
@@ -712,6 +726,7 @@ const browseTab = (
                             </div>
                             <div style={{ minHeight: 40, marginBottom: 8 }}>
                                 {rolesMinStaffError && <Alert type="error" showIcon message={rolesMinStaffError} />}
+                                {analyticsLastRan === 'having' && !rolesMinStaffError && <Text type="success">Results updated in the table below.</Text>}
                             </div>
                             <Button type="primary" block loading={rolesMinStaffLoading} onClick={fetchRolesMinStaff}>
                                 Run Query
@@ -725,11 +740,14 @@ const browseTab = (
                             style={{ borderRadius: 14, width: '100%', height: '100%', display: 'flex', flexDirection: 'column' }}
                             styles={{ body: { padding: 16, display: 'flex', flexDirection: 'column', flex: 1 } }}
                         >
-                            <Text type="secondary" style={{ display: 'block', fontSize: 12, flex: 1 }}>
-                                Roles whose avg salary exceeds the overall avg across all staff.
-                            </Text>
+                            <div style={{ flex: 1 }}>
+                                <Text type="secondary" style={{ display: 'block', fontSize: 12, marginBottom: 8 }}>
+                                    Roles whose avg salary exceeds the overall avg across all staff.
+                                </Text>
+                            </div>
                             <div style={{ minHeight: 40, marginBottom: 8 }}>
                                 {nestedAboveAvgError && <Alert type="error" showIcon message={nestedAboveAvgError} />}
+                                {analyticsLastRan === 'nested' && !nestedAboveAvgError && <Text type="success">Results updated in the table below.</Text>}
                             </div>
                             <Button type="primary" block loading={nestedAboveAvgLoading} onClick={fetchNestedAboveAvg}>
                                 Run Query
@@ -743,11 +761,14 @@ const browseTab = (
                             style={{ borderRadius: 14, width: '100%', height: '100%', display: 'flex', flexDirection: 'column' }}
                             styles={{ body: { padding: 16, display: 'flex', flexDirection: 'column', flex: 1 } }}
                         >
-                            <Text type="secondary" style={{ display: 'block', fontSize: 12, flex: 1 }}>
-                                Volunteers who have worked every shift type in the system.
-                            </Text>
+                            <div style={{ flex: 1 }}>
+                                <Text type="secondary" style={{ display: 'block', fontSize: 12, marginBottom: 8 }}>
+                                    Volunteers who have worked every shift type in the system.
+                                </Text>
+                            </div>
                             <div style={{ minHeight: 40, marginBottom: 8 }}>
                                 {divisionError && <Alert type="error" showIcon message={divisionError} />}
+                                {analyticsLastRan === 'division' && !divisionError && <Text type="success">Results updated in the table below.</Text>}
                             </div>
                             <Button type="primary" block loading={divisionLoading} onClick={fetchDivisionAllShiftTypes}>
                                 Run Query
@@ -788,7 +809,7 @@ const browseTab = (
                     )}
                 </Card>
             </PageSection>
-        </Space>
+        </div>
     );
 
     return (
@@ -813,7 +834,7 @@ const browseTab = (
                 </Header>
 
                 <Content style={{ padding: '28px 24px 40px', width: '100%' }}>
-                    <Space orientation="vertical" size={20} style={{ width: '100%' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 20, width: '100%' }}>
                         <Card
                             style={{
                                 borderRadius: 16,
@@ -823,14 +844,14 @@ const browseTab = (
                         >
                             <Row gutter={[16, 16]} align="middle" justify="space-between">
                                 <Col xs={24} md={16}>
-                                    <Space orientation="vertical" size={4}>
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                                         <Title level={4} style={{ margin: 0 }}>
                                             System Status
                                         </Title>
                                         <Text type="secondary">
                                             Live connection status for the soup kitchen backend service.
                                         </Text>
-                                    </Space>
+                                    </div>
                                 </Col>
 
                                 <Col xs={24} md="auto">
@@ -863,7 +884,7 @@ const browseTab = (
                                         key: 'manage',
                                         label: (
                                             <span style={tabLabelStyle}>
-                                                <EditOutlined style={{ marginRight: 2 }} />
+                                                <EditOutlined />
                                                 Manage Records
                                             </span>
                                         ),
@@ -873,7 +894,7 @@ const browseTab = (
                                         key: 'browse',
                                         label: (
                                             <span style={tabLabelStyle}>
-                                                <FilterOutlined style={{ marginRight: 2 }} />
+                                                <FilterOutlined />
                                                 Browse & Search
                                             </span>
                                         ),
@@ -883,7 +904,7 @@ const browseTab = (
                                         key: 'analytics',
                                         label: (
                                             <span style={tabLabelStyle}>
-                                                <BarChartOutlined style={{ marginRight: 2 }} />
+                                                <BarChartOutlined />
                                                 Advanced Analytics
                                             </span>
                                         ),
@@ -892,7 +913,7 @@ const browseTab = (
                                 ]}
                             />
                         </Card>
-                    </Space>
+                    </div>
                 </Content>
             </Layout>
         </AntApp>

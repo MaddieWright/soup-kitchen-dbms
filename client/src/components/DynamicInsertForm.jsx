@@ -18,7 +18,6 @@ function DynamicInsertForm() {
 
     function formatInsertError(serverMessage, currentRelation) {
         const msg = (serverMessage || '').toLowerCase();
-         console.log(msg) 
         if (msg.includes('unique constraint') || msg.includes('ora-00001')) {
                   
             if (currentRelation?.key === 'volunteer') {
@@ -85,9 +84,9 @@ function DynamicInsertForm() {
 
     return (
         <Form form={form} layout="vertical" onFinish={handleSubmit}>
-            <Form.Item label="Relation">
+            <Form.Item>
                 <Select
-                    placeholder="Choose a relation to insert into"
+                    placeholder="Choose a relation to insert into..."
                     onChange={handleRelationChange}
                     options={RELATIONS.map(r => ({ value: r.key, label: r.label }))}
                 />

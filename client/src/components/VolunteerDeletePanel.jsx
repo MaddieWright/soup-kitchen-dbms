@@ -68,9 +68,8 @@ function VolunteerDeletePanel({ volunteers, onSuccess }) {
       } else {
         message.error(data.message || 'Delete failed.');
       }
-    } catch (err) {
+    } catch {
       message.error('Delete failed.');
-      console.log
     } finally {
       setDeleting(false);
     }
@@ -85,7 +84,7 @@ function VolunteerDeletePanel({ volunteers, onSuccess }) {
       .filter(v => v.volunteerId !== selectedId)
       .map(v => ({
         value: v.volunteerId,
-        label: `${v.volunteerId} — ${v.fullName}`,
+        label: `${v.volunteerId} - ${v.fullName}`,
       }));
   }, [volunteers, selectedId]);
 
@@ -99,7 +98,7 @@ function VolunteerDeletePanel({ volunteers, onSuccess }) {
         loading={loadingRelated}
         options={volunteers.map(v => ({
           value: v.volunteerId,
-          label: `${v.volunteerId} — ${v.fullName}`,
+          label: `${v.volunteerId} - ${v.fullName}`,
         }))}
       />
 

@@ -99,7 +99,7 @@ function DynamicDeletePanel() {
                         return {
                             value: volunteerId,
                             label: fullName
-                                ? `${volunteerId} — ${fullName}${role ? ` (${role})` : ''}`
+                                ? `${volunteerId} - ${fullName}${role ? ` (${role})` : ''}`
                                 : `${volunteerId}${role ? ` (${role})` : ''}`,
                         };
                     })
@@ -180,7 +180,7 @@ function DynamicDeletePanel() {
         <Space direction="vertical" style={{ width: '100%' }}>
             <Select
                 style={{ width: '100%' }}
-                placeholder="Choose a relation"
+                placeholder="Choose a relation to delete from..."
                 onChange={handleRelationChange}
                 options={RELATIONS.map(r => ({ value: r.key, label: r.label }))}
             />

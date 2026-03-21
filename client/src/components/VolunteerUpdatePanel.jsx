@@ -48,7 +48,7 @@ function VolunteerUpdatePanel({ volunteers, onSuccess }) {
         value={selectedId}
         options={volunteers.map(v => ({
           value: v.volunteerId,
-          label: `${v.volunteerId} — ${v.fullName}`,
+          label: `${v.volunteerId} - ${v.fullName}`,
         }))}
       />
 

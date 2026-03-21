@@ -11,7 +11,7 @@ export const RELATIONS = [
         deleteEndpoint: (id) => `/api/volunteers/${encodeURIComponent(id)}`,
         normalizeRow: (row) => ({
             pk: row[0],
-            label: `${row[0]} — ${row[1]}`,
+            label: `${row[0]} - ${row[1]}`,
             fullName: row[1],
             phone: row[2],
         }),
@@ -57,7 +57,7 @@ export const RELATIONS = [
     deleteEndpoint: (id) => `/api/staff/${encodeURIComponent(id)}`,
     normalizeRow: (row) => ({
         pk: row[0],
-        label: `${row[0]} — ${row[1]} (${row[2]})`,
+        label: `${row[0]} - ${row[1]} (${row[2]})`,
         role: row[2],
         salary: row[3],
     }),

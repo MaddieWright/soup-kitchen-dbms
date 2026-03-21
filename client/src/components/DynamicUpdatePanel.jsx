@@ -72,7 +72,7 @@ function DynamicUpdatePanel() {
         <Space direction="vertical" style={{ width: '100%' }}>
             <Select
                 style={{ width: '100%' }}
-                placeholder="Choose a relation"
+                placeholder="Choose a relation to update..."
                 onChange={handleRelationChange}
                 options={RELATIONS.map(r => ({ value: r.key, label: r.label }))}
             />
