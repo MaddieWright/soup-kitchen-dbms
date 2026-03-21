@@ -1,5 +1,6 @@
 // main page for app 
 import { useEffect, useState } from 'react';
+
 import {
     App as AntApp,
     Badge,
@@ -16,6 +17,8 @@ import {
     Typography,
     Button,
     Alert,
+    List,
+    Input
 } from 'antd';
 import {
     BarChartOutlined,
@@ -26,6 +29,10 @@ import {
     PartitionOutlined,
     PlusCircleOutlined,
     TableOutlined,
+    PlusOutlined,
+    MinusCircleOutlined,
+    UpOutlined,
+    DownOutlined
 } from '@ant-design/icons';
 
 import PageSection from './components/PageSection';
@@ -37,6 +44,13 @@ import DynamicUpdatePanel from './components/DynamicUpdatePanel';
 
 const { Header, Content } = Layout;
 const { Title, Text } = Typography;
+
+const TABLE_SCHEMA = {
+    'Volunteer': ['VolunteerID', 'FullName', 'Phone', 'DateJoined'],
+    'StaffMember': ['VolunteerID', 'Role', 'Salary'],
+    'Shift': ['ShiftID', 'ManagerID', 'StartDate', 'ShiftType', 'LocationAddress'],
+    'Works': ['ShiftID', 'VolunteerID', 'StartDate']
+};
 
 function App() {
     const [dbStatus, setDbStatus] = useState('Checking...');
@@ -241,118 +255,220 @@ function App() {
         }
     }
 
-    // all the items in the browse and search tab -> selection, projection, and join. i grouped them this way so we'd only have 1 query results table between all the tabs
-    const browseTab = (
-        <Space orientation="vertical" size={20} style={{ width: '100%' }}>
-            <PageSection
-                title="Browse & Search"
-                description="Display and filter records in simple, user-friendly views."
+    const [selTable, setSelTable] = useState('Volunteer');
+    const [selConditions, setSelConditions] = useState([]);
+    const [selLoading, setSelLoading] = useState(false);
+    
+    const handleAddCondition = () => setSelConditions([...selConditions, { column: TABLE_SCHEMA[selTable][0], operator: '=', value: '', connector: 'AND' }]);
+    const handleRemoveCondition = (index) => setSelConditions(selConditions.filter((_, i) => i !== index));
+    const handleConditionChange = (index, field, value) => {
+        const newConditions = [...selConditions];
+        newConditions[index][field] = value;
+        setSelConditions(newConditions);
+    };
+
+    const handleRunSelection = async () => {
+        setSelLoading(true);
+        try {
+            const res = await fetch('/api/selection', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ tableName: selTable, conditions: selConditions })
+            });
+            const data = await res.json();
+            if (data.success) {
+                setQueryResultColumns(TABLE_SCHEMA[selTable].map(col => ({ title: col, dataIndex: col, key: col })));
+                setQueryResultData((data.data || []).map((row, i) => {
+                    const rowObj = { key: i };
+                    TABLE_SCHEMA[selTable].forEach((col, j) => { rowObj[col] = row[j]; });
+                    return rowObj;
+                }));
+            }
+        } finally { setSelLoading(false); }
+    };
+
+    const [projTable, setProjTable] = useState('Volunteer');
+    const [projAttributes, setProjAttributes] = useState([...TABLE_SCHEMA['Volunteer']]);
+    const [projLoading, setProjLoading] = useState(false);
+
+    useEffect(() => setProjAttributes([...TABLE_SCHEMA[projTable]]), [projTable]);
+
+    const moveProjItem = (index, direction) => {
+        const newOrder = [...projAttributes];
+        const swapIndex = direction === 'UP' ? index - 1 : index + 1;
+        [newOrder[index], newOrder[swapIndex]] = [newOrder[swapIndex], newOrder[index]];
+        setProjAttributes(newOrder);
+    };
+    
+    const toggleProjItem = (col) => projAttributes.includes(col) ? setProjAttributes(projAttributes.filter(a => a !== col)) : setProjAttributes([...projAttributes, col]);
+
+    const handleRunProjection = async () => {
+        setProjLoading(true);
+        try {
+            const res = await fetch('/api/projection', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ tableName: projTable, attributes: projAttributes })
+            });
+            const data = await res.json();
+            if (data.success) {
+                setQueryResultColumns(projAttributes.map(col => ({ title: col, dataIndex: col, key: col })));
+                setQueryResultData((data.data || []).map((row, i) => {
+                    const rowObj = { key: i };
+                    projAttributes.forEach((col, j) => { rowObj[col] = row[j]; });
+                    return rowObj;
+                }));
+            }
+        } finally { setProjLoading(false); }
+    };
+
+// all the items in the browse and search tab -> selection, projection, and join. i grouped them this way so we'd only have 1 query results table between all the tabs
+const browseTab = (
+    <Space orientation="vertical" size={20} style={{ width: '100%' }}>
+        <PageSection
+            title="Browse & Search"
+            description="Display and filter records in simple, user-friendly views."
+        >
+            <Row gutter={[16, 16]}>
+
+                <Col xs={24} xl={8} style={{ display: 'flex' }}>
+                    <Card title={<><FilterOutlined /> Selection</>} style={{ borderRadius: 14, width: '100%' }}>
+                        <Space direction="vertical" style={{ width: '100%' }}>
+                            <Select value={selTable} onChange={(val) => { setSelTable(val); setSelConditions([]); }} style={{ width: '100%' }}>
+                                {Object.keys(TABLE_SCHEMA).map(t => <Select.Option key={t} value={t}>{t}</Select.Option>)}
+                            </Select>
+
+                            {selConditions.map((cond, index) => (
+                                <div key={index} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', background: '#fafafa', padding: 8, borderRadius: 8 }}>
+                                    <Select size="small" value={cond.column} onChange={(val) => handleConditionChange(index, 'column', val)} style={{ width: 100 }}>
+                                        {TABLE_SCHEMA[selTable].map(col => <Select.Option key={col} value={col}>{col}</Select.Option>)}
+                                    </Select>
+                                    <Select size="small" value={cond.operator} onChange={(val) => handleConditionChange(index, 'operator', val)} style={{ width: 60 }}>
+                                        {['=', '!=', '>', '<', '>=', '<=', 'LIKE'].map(op => <Select.Option key={op} value={op}>{op}</Select.Option>)}
+                                    </Select>
+                                    <Input size="small" value={cond.value} onChange={(e) => handleConditionChange(index, 'value', e.target.value)} placeholder="Value" style={{ width: 80, flex: 1 }} />
+                                    
+                                    <MinusCircleOutlined onClick={() => handleRemoveCondition(index)} style={{ color: 'red', marginTop: 6 }} />
+                                    
+                                    {index < selConditions.length - 1 && (
+                                        <Select size="small" value={cond.connector} onChange={(val) => handleConditionChange(index, 'connector', val)} style={{ width: 70 }}>
+                                            <Select.Option value="AND">AND</Select.Option><Select.Option value="OR">OR</Select.Option>
+                                        </Select>
+                                    )}
+                                </div>
+                            ))}
+
+                            <Space>
+                                <Button type="dashed" size="small" onClick={handleAddCondition} icon={<PlusOutlined />}>Add Condition</Button>
+                                <Button type="primary" size="small" loading={selLoading} onClick={handleRunSelection}>Run Query</Button>
+                            </Space>
+                        </Space>
+                    </Card>
+                </Col>
+
+                <Col xs={24} xl={8} style={{ display: 'flex' }}>
+                    <Card title={<><TableOutlined /> Projection</>} style={{ borderRadius: 14, width: '100%' }}>
+                        <Space direction="vertical" style={{ width: '100%' }}>
+                            <Select value={projTable} onChange={setProjTable} style={{ width: '100%' }}>
+                                {Object.keys(TABLE_SCHEMA).map(t => <Select.Option key={t} value={t}>{t}</Select.Option>)}
+                            </Select>
+
+                            <List
+                                size="small"
+                                bordered
+                                dataSource={projAttributes}
+                                renderItem={(item, index) => (
+                                    <List.Item
+                                        actions={[
+                                            <Button size="small" icon={<UpOutlined />} disabled={index === 0} onClick={() => moveProjItem(index, 'UP')} />,
+                                            <Button size="small" icon={<DownOutlined />} disabled={index === projAttributes.length - 1} onClick={() => moveProjItem(index, 'DOWN')} />,
+                                            <Button size="small" danger icon={<MinusCircleOutlined />} onClick={() => toggleProjItem(item)} />
+                                        ]}
+                                    >
+                                        {item}
+                                    </List.Item>
+                                )}
+                            />
+                            
+                            <Space style={{ flexWrap: 'wrap' }}>
+                                {TABLE_SCHEMA[projTable].filter(col => !projAttributes.includes(col)).map(col => (
+                                    <Button key={col} size="small" type="dashed" onClick={() => toggleProjItem(col)}>+ {col}</Button>
+                                ))}
+                            </Space>
+
+                            <Button type="primary" size="small" loading={projLoading} onClick={handleRunProjection}>Run Query</Button>
+                        </Space>
+                    </Card>
+                </Col>
+
+                <Col xs={24} xl={8} style={{ display: 'flex' }}>
+                    <Card
+                        title={
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                                <PartitionOutlined />
+                                Join
+                            </span>
+                        }
+                        style={{ borderRadius: 14, width: '100%', height: '100%', display: 'flex', flexDirection: 'column' }}
+                        styles={{ body: { padding: 20, display: 'flex', flexDirection: 'column', flex: 1 } }}
+                    >
+                        <div style={{ flex: 1 }}>
+                            <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
+                                Find volunteers and the shifts they worked, filtered by shift type
+                                (joins Volunteer, Works, and Shift).
+                            </Text>
+                            <Select
+                                placeholder="Select a shift type"
+                                value={shiftTypeInput || undefined}
+                                onChange={(val) => setShiftTypeInput(val)}
+                                options={shiftTypes.map(t => ({ value: t, label: t }))}
+                                style={{ width: '100%' }}
+                                allowClear
+                            />
+                        </div>
+                        <div style={{ minHeight: 40, marginTop: 8, marginBottom: 8 }}>
+                            {joinError && <Alert type="error" showIcon message={joinError} />}
+                            {joinRan && !joinError && <Text type="success">Results updated in the table below.</Text>}
+                        </div>
+                        <Button
+                            type="primary"
+                            block
+                            loading={joinLoading}
+                            onClick={fetchVolunteersByShiftType}
+                        >
+                            Run Query
+                        </Button>
+                    </Card>
+                </Col>
+            </Row>
+
+            <Card
+                title={
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                        <TableOutlined />
+                        {joinRan ? 'Query Results' : 'All Volunteers'}
+                    </span>
+                }
+                extra={
+                    <Text type="secondary" style={{ fontSize: 12 }}>
+                        {joinRan
+                            ? 'Showing results from the last query run above.'
+                            : 'Showing all volunteers by default - run a query above to filter results.'}
+                    </Text>
+                }
+                style={{ borderRadius: 14, marginTop: 8 }}
+                styles={{ body: { padding: 20 } }}
             >
-                <Row gutter={[16, 16]}>
-                    <Col xs={24} xl={8} style={{ display: 'flex' }}>
-                        <Card
-                            title={
-                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                                    <FilterOutlined />
-                                    Selection
-                                </span>
-                            }
-                            style={{ borderRadius: 14, width: '100%' }}
-                            styles={{ body: { padding: 20 } }}
-                        >
-                            <Placeholder
-                                title="Selection placeholder"
-                                description="Filters and criteria controls will go here."
-                            />
-                        </Card>
-                    </Col>
-
-                    <Col xs={24} xl={8} style={{ display: 'flex' }}>
-                        <Card
-                            title={
-                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                                    <TableOutlined />
-                                    Projection
-                                </span>
-                            }
-                            style={{ borderRadius: 14, width: '100%' }}
-                            styles={{ body: { padding: 20 } }}
-                        >
-                            <Placeholder
-                                title="Projection placeholder"
-                                description="Let users choose which columns to display."
-                            />
-                        </Card>
-                    </Col>
-
-                    <Col xs={24} xl={8} style={{ display: 'flex' }}>
-                        <Card
-                            title={
-                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                                    <PartitionOutlined />
-                                    Join
-                                </span>
-                            }
-                            style={{ borderRadius: 14, width: '100%', height: '100%', display: 'flex', flexDirection: 'column' }}
-                            styles={{ body: { padding: 20, display: 'flex', flexDirection: 'column', flex: 1 } }}
-                        >
-                            <div style={{ flex: 1 }}>
-                                <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
-                                    Find volunteers and the shifts they worked, filtered by shift type
-                                    (joins Volunteer, Works, and Shift).
-                                </Text>
-                                <Select
-                                    placeholder="Select a shift type"
-                                    value={shiftTypeInput || undefined}
-                                    onChange={(val) => setShiftTypeInput(val)}
-                                    options={shiftTypes.map(t => ({ value: t, label: t }))}
-                                    style={{ width: '100%' }}
-                                    allowClear
-                                />
-                            </div>
-                            <div style={{ minHeight: 40, marginTop: 8, marginBottom: 8 }}>
-                                {joinError && <Alert type="error" showIcon message={joinError} />}
-                                {joinRan && !joinError && <Text type="success">Results updated in the table below.</Text>}
-                            </div>
-                            <Button
-                                type="primary"
-                                block
-                                loading={joinLoading}
-                                onClick={fetchVolunteersByShiftType}
-                            >
-                                Run Query
-                            </Button>
-                        </Card>
-                    </Col>
-                </Row>
-
-                <Card
-                    title={
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                            <TableOutlined />
-                            {joinRan ? 'Query Results' : 'All Volunteers'}
-                        </span>
-                    }
-                    extra={
-                        <Text type="secondary" style={{ fontSize: 12 }}>
-                            {joinRan
-                                ? 'Showing results from the last query run above.'
-                                : 'Showing all volunteers by default - run a query above to filter results.'}
-                        </Text>
-                    }
-                    style={{ borderRadius: 14, marginTop: 8 }}
-                    styles={{ body: { padding: 20 } }}
-                >
-                    <QueryResultTable
-                        columns={queryResultColumns}
-                        data={queryResultData}
-                        emptyMessage={queryResultEmpty}
-                        scroll={queryResultScroll}
-                    />
-                </Card>
-            </PageSection>
-        </Space>
-    );
+                <QueryResultTable
+                    columns={queryResultColumns}
+                    data={queryResultData}
+                    emptyMessage={queryResultEmpty}
+                    scroll={queryResultScroll}
+                />
+            </Card>
+        </PageSection>
+    </Space>
+);
 
     // Shared analytics results panel state
     const [analyticsResult, setAnalyticsResult] = useState(null); // null = no query run yet

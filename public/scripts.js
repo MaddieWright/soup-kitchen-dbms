@@ -154,21 +154,6 @@ async function countDemotable() {
     }
 }
 
-async function fetchProjectedData() {
-    const selectedColumns = ['kitchen_name', 'capacity']; 
-    
-    const queryString = selectedColumns.join(',');
-    
-    const response = await fetch(`/api/soupkitchens/projection?columns=${queryString}`);
-    const result = await response.json();
-    
-    if (result.success) {
-        console.log("Data:", result.data);
-    } else {
-        console.error("Error:", result.message);
-    }
-}
-
 
 // ---------------------------------------------------------------
 // Initializes the webpage functionalities.

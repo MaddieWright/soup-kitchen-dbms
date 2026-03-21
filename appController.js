@@ -267,5 +267,23 @@ router.get('/analytics/division-all-shift-types', async (_req, res) => {
     }
 });
 
+router.post('/selection', async (req, res) => {
+    try {
+        const rows = await appService.executeDynamicSelection(req.body.tableName, req.body.conditions);
+        res.json({ success: true, data: rows });
+    } catch (err) {
+        res.status(400).json({ success: false, message: err.message });
+    }
+});
+
+router.post('/projection', async (req, res) => {
+    try {
+        const rows = await appService.executeDynamicProjection(req.body.tableName, req.body.attributes);
+        res.json({ success: true, data: rows });
+    } catch (err) {
+        res.status(400).json({ success: false, message: err.message });
+    }
+});
+
 module.exports = router;
 

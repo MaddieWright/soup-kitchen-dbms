@@ -66,6 +66,13 @@ async function withOracleDB(action) {
     }
 }
 
+const SCHEMA_WHITELIST = {
+    'Volunteer': ['VolunteerID', 'FullName', 'Phone', 'DateJoined'],
+    'StaffMember': ['VolunteerID', 'Role', 'Salary'],
+    'Shift': ['ShiftID', 'ManagerID', 'StartDate', 'ShiftType', 'LocationAddress'],
+    'Works': ['ShiftID', 'VolunteerID', 'StartDate']
+};
+
 
 // ----------------------------------------------------------
 // Core functions for database operations
@@ -522,47 +529,31 @@ async function fetchRolesWithMinStaff(minCount) {
 }
 
 async function executeDynamicSelection(tableName, conditions) {
-
-    const allowedTables = ['Volunteers', 'Shifts', 'Donations'];
-    const allowedColumns = ['id', 'name', 'role', 'hours_worked', 'status'];
-    const allowedOperators = ['=', '!=', '>', '<', '>=', '<=', 'LIKE'];
-    const allowedConnectors = ['AND', 'OR'];
-
-    if (!allowedTables.includes(tableName)) {
-        throw new Error("Invalid table name provided.");
-    }
+    if (!SCHEMA_WHITELIST[tableName]) throw new Error("Invalid table name provided.");
 
     let sql = `SELECT * FROM ${tableName}`;
     let binds = [];
 
     if (conditions && conditions.length > 0) {
         sql += ' WHERE ';
+        const allowedOperators = ['=', '!=', '>', '<', '>=', '<=', 'LIKE'];
 
         conditions.forEach((cond, index) => {
-            if (!allowedColumns.includes(cond.column)) throw new Error(`Invalid column: ${cond.column}`);
+            if (!SCHEMA_WHITELIST[tableName].includes(cond.column)) throw new Error(`Invalid column: ${cond.column}`);
             if (!allowedOperators.includes(cond.operator)) throw new Error(`Invalid operator: ${cond.operator}`);
 
             sql += `${cond.column} ${cond.operator} :${index + 1} `;
-
             binds.push(cond.value);
 
             if (index < conditions.length - 1) {
-                const connector = cond.connector?.toUpperCase();
-                if (!allowedConnectors.includes(connector)) throw new Error("Invalid connector");
+                const connector = cond.connector === 'OR' ? 'OR' : 'AND';
                 sql += `${connector} `;
             }
         });
     }
-
-    console.log("Executing Dynamic SQL:", sql);
-    console.log("With Bind Variables:", binds);
-
     return await withOracleDB(async (connection) => {
         const result = await connection.execute(sql, binds);
         return result.rows;
-    }).catch((err) => {
-        console.error("Dynamic Selection Error:", err);
-        throw err;
     });
 }
 
@@ -590,39 +581,17 @@ function mapOracleError(err) {
 }
 
 async function executeDynamicProjection(tableName, requestedAttributes) {
-    const allowedTables = {
-        'Volunteer': ['VolunteerID', 'FullName', 'Phone', 'DateJoined'],
-        'StaffMember': ['VolunteerID', 'Role', 'Salary'],
-        'RoleAccess': ['Role', 'AccessLvl'],
-        'Shift': ['ShiftID', 'ManagerID', 'StartDate'], 
-        'Works': ['ShiftID', 'VolunteerID', 'StartDate']
-    };
+    if (!SCHEMA_WHITELIST[tableName]) throw new Error(`Invalid table provided: ${tableName}`);
 
-    if (!allowedTables[tableName]) {
-        throw new Error(`Invalid table name provided: ${tableName}`);
-    }
-
-    const validAttributes = requestedAttributes.filter(attr => 
-        allowedTables[tableName].includes(attr)
-    );
-
-    if (validAttributes.length === 0) {
-        throw new Error("No valid attributes provided for projection.");
-    }
+    const validAttributes = requestedAttributes.filter(attr => SCHEMA_WHITELIST[tableName].includes(attr));
+    if (validAttributes.length === 0) throw new Error("No valid attributes provided.");
 
     const selectClause = validAttributes.join(', ');
     const sql = `SELECT ${selectClause} FROM ${tableName}`;
 
-    console.log("Executing Dynamic Projection SQL:", sql);
-
     return await withOracleDB(async (connection) => {
-        const result = await connection.execute(sql, [], { 
-            outFormat: oracledb.OUT_FORMAT_OBJECT 
-        });
+        const result = await connection.execute(sql, []);
         return result.rows;
-    }).catch((err) => {
-        console.error("Dynamic Projection Error:", err);
-        throw err;
     });
 }
 
