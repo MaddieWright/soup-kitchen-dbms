@@ -1,4 +1,4 @@
-SET DEFINE OFF;
+SET DEFINE OFF
 -- DROP existing tables (so we can re-run file)
 BEGIN
   FOR t IN (SELECT table_name FROM user_tables) LOOP
@@ -200,7 +200,7 @@ INSERT INTO Shift VALUES
 INSERT INTO Shift VALUES
 (3, DATE '2026-03-02',
  TIMESTAMP '2026-03-02 07:00:00', TIMESTAMP '2026-03-02 11:00:00',
- 'Inventory & Prep', '404 Supply Blvd', 'v005');
+ 'Inventory/Prep', '404 Supply Blvd', 'v005');
 
 INSERT INTO Shift VALUES
 (4, DATE '2026-03-02',
@@ -339,7 +339,7 @@ INSERT INTO Volunteer VALUES ('v011', 'Isabella Martinez','780-555-0111', DATE '
 INSERT INTO Volunteer VALUES ('v012', 'Owen Wright',      '780-555-0112', DATE '2024-09-01');
 INSERT INTO Volunteer VALUES ('v013', 'Ava Thompson',     '780-555-0113', DATE '2024-09-15');
 
--- Additional StaffMembers — 2-3 per role so GROUP BY / HAVING produce non-trivial groups
+-- Additional StaffMembers - 2-3 per role so GROUP BY / HAVING produce non-trivial groups
 -- Role salary design:
 --   Manager avg ~57667, Coordinator avg ~46000, Cook avg ~38167, Server avg ~36167, Inventory avg ~40500
 --   Overall avg ~43769 - Manager and Coordinator are above avg (Query 9 returns exactly 2 groups)
@@ -356,7 +356,7 @@ INSERT INTO StaffMember VALUES ('v013', 'Inventory',   41000);
 INSERT INTO Shift VALUES (6,  DATE '2026-03-08', TIMESTAMP '2026-03-08 08:00:00', TIMESTAMP '2026-03-08 12:00:00', 'Breakfast Prep',  '101 Hope St',    'v006');
 INSERT INTO Shift VALUES (7,  DATE '2026-03-09', TIMESTAMP '2026-03-09 11:00:00', TIMESTAMP '2026-03-09 15:00:00', 'Lunch Service',   '202 Care Ave',   'v006');
 INSERT INTO Shift VALUES (8,  DATE '2026-03-09', TIMESTAMP '2026-03-09 16:00:00', TIMESTAMP '2026-03-09 20:00:00', 'Dinner Service',  '505 Peace Ln',   'v007');
-INSERT INTO Shift VALUES (9,  DATE '2026-03-10', TIMESTAMP '2026-03-10 07:00:00', TIMESTAMP '2026-03-10 11:00:00', 'Inventory & Prep','404 Supply Blvd','v013');
+INSERT INTO Shift VALUES (9,  DATE '2026-03-10', TIMESTAMP '2026-03-10 07:00:00', TIMESTAMP '2026-03-10 11:00:00', 'Inventory/Prep','404 Supply Blvd','v013');
 INSERT INTO Shift VALUES (10, DATE '2026-03-10', TIMESTAMP '2026-03-10 09:00:00', TIMESTAMP '2026-03-10 13:00:00', 'Mobile Outreach', '303 Unity Rd',   'v001');
 
 -- Additional Works
