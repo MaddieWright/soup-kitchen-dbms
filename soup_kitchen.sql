@@ -359,6 +359,8 @@ INSERT INTO Shift VALUES (8,  DATE '2026-03-09', TIMESTAMP '2026-03-09 16:00:00'
 INSERT INTO Shift VALUES (9,  DATE '2026-03-10', TIMESTAMP '2026-03-10 07:00:00', TIMESTAMP '2026-03-10 11:00:00', 'Inventory/Prep','404 Supply Blvd','v013');
 INSERT INTO Shift VALUES (10, DATE '2026-03-10', TIMESTAMP '2026-03-10 09:00:00', TIMESTAMP '2026-03-10 13:00:00', 'Mobile Outreach', '303 Unity Rd',   'v001');
 
+COMMIT;
+
 -- Additional Works
 -- v001 works all 5 shift types - the one volunteer returned by Division (Query 10)
 INSERT INTO Works VALUES ('v001', 2,  DATE '2026-03-01');   -- Lunch Service
