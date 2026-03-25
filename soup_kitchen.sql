@@ -1,4 +1,5 @@
--- DROP existing tables (so we can re-run file) 
+SET DEFINE OFF;
+-- DROP existing tables (so we can re-run file)
 BEGIN
   FOR t IN (SELECT table_name FROM user_tables) LOOP
     EXECUTE IMMEDIATE 'DROP TABLE "' || t.table_name || '" CASCADE CONSTRAINTS';
@@ -361,10 +362,10 @@ INSERT INTO Shift VALUES (10, DATE '2026-03-10', TIMESTAMP '2026-03-10 09:00:00'
 -- Additional Works
 -- v001 works all 5 shift types - the one volunteer returned by Division (Query 10)
 INSERT INTO Works VALUES ('v001', 2,  DATE '2026-03-01');   -- Lunch Service
-INSERT INTO Works VALUES ('v001', 3,  DATE '2026-03-02');   -- Inventory & Prep
+INSERT INTO Works VALUES ('v001', 3,  DATE '2026-03-02');   -- Inventory and Prep
 INSERT INTO Works VALUES ('v001', 4,  DATE '2026-03-02');   -- Dinner Service
 INSERT INTO Works VALUES ('v001', 5,  DATE '2026-03-03');   -- Mobile Outreach
--- (v001 already works shift 1: Breakfast Prep — now covers all 5 types)
+-- (v001 already works shift 1: Breakfast Prep - now covers all 5 types)
 
 -- Other volunteers cover only a subset of shift types (so division is selective)
 INSERT INTO Works VALUES ('v006', 1,  DATE '2026-03-01');   -- Breakfast Prep
@@ -372,7 +373,7 @@ INSERT INTO Works VALUES ('v006', 7,  DATE '2026-03-09');   -- Lunch Service
 INSERT INTO Works VALUES ('v007', 6,  DATE '2026-03-08');   -- Breakfast Prep
 INSERT INTO Works VALUES ('v007', 8,  DATE '2026-03-09');   -- Dinner Service
 INSERT INTO Works VALUES ('v008', 6,  DATE '2026-03-08');   -- Breakfast Prep
-INSERT INTO Works VALUES ('v008', 9,  DATE '2026-03-10');   -- Inventory & Prep
+INSERT INTO Works VALUES ('v008', 9,  DATE '2026-03-10');   -- Inventory and Prep
 INSERT INTO Works VALUES ('v009', 2,  DATE '2026-03-01');   -- Lunch Service
 INSERT INTO Works VALUES ('v009', 7,  DATE '2026-03-09');   -- Lunch Service
 INSERT INTO Works VALUES ('v010', 2,  DATE '2026-03-01');   -- Lunch Service
@@ -380,8 +381,8 @@ INSERT INTO Works VALUES ('v010', 8,  DATE '2026-03-09');   -- Dinner Service
 INSERT INTO Works VALUES ('v011', 5,  DATE '2026-03-03');   -- Mobile Outreach
 INSERT INTO Works VALUES ('v011', 10, DATE '2026-03-10');   -- Mobile Outreach
 INSERT INTO Works VALUES ('v012', 4,  DATE '2026-03-02');   -- Dinner Service
-INSERT INTO Works VALUES ('v013', 3,  DATE '2026-03-02');   -- Inventory & Prep
-INSERT INTO Works VALUES ('v013', 9,  DATE '2026-03-10');   -- Inventory & Prep
+INSERT INTO Works VALUES ('v013', 3,  DATE '2026-03-02');   -- Inventory and Prep
+INSERT INTO Works VALUES ('v013', 9,  DATE '2026-03-10');   -- Inventory and Prep
 
 -- Additional MealServices
 INSERT INTO MealService VALUES ('101 Hope St',    DATE '2026-03-08', TIMESTAMP '2026-03-08 09:00:00', 'Prep',    'Breakfast', 45);
