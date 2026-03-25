@@ -529,92 +529,37 @@ async function fetchRolesWithMinStaff(minCount) {
 }
 
 async function executeDynamicSelection(tableName, conditions) {
-    if (!SCHEMA_WHITELIST[tableName]) throw new Error("Invalid table name provided.");
-
-    let sql = `SELECT * FROM ${tableName}`;
-    let binds = [];
-
-    if (conditions && conditions.length > 0) {
-        sql += ' WHERE ';
+    return await withOracleDB(async (connection) => {
         const allowedOperators = ['=', '!=', '>', '<', '>=', '<=', 'LIKE'];
+        const binds = [];
 
-        conditions.forEach((cond, index) => {
+        const whereClauses = (conditions || []).map((cond, index) => {
             if (!SCHEMA_WHITELIST[tableName].includes(cond.column)) throw new Error(`Invalid column: ${cond.column}`);
             if (!allowedOperators.includes(cond.operator)) throw new Error(`Invalid operator: ${cond.operator}`);
-
-            sql += `${cond.column} ${cond.operator} :${index + 1} `;
             binds.push(cond.value);
-
-            if (index < conditions.length - 1) {
-                const connector = cond.connector === 'OR' ? 'OR' : 'AND';
-                sql += `${connector} `;
-            }
+            const connector = index < conditions.length - 1 ? ` ${cond.connector === 'OR' ? 'OR' : 'AND'}` : '';
+            return `${cond.column} ${cond.operator} :${index + 1}${connector}`;
         });
-    }
-    return await withOracleDB(async (connection) => {
+
+        const sql = whereClauses.length > 0
+            ? `SELECT * FROM ${tableName} WHERE ${whereClauses.join(' ')}`
+            : `SELECT * FROM ${tableName}`;
+
         const result = await connection.execute(sql, binds);
         return result.rows;
-    });
-}
-
-function mapOracleError(err) {
-    if (!err || !err.errorNum) {
-        return err.message || "An unknown database error occurred.";
-    }
-
-    switch (err.errorNum) {
-        case 1:
-            return "Duplicate entry: This record already exists in the system.";
-        case 1400:
-            return "Missing information: Please ensure all required fields are filled out.";
-        case 2290:
-            return "Invalid input: The data provided does not meet system requirements.";
-        case 2291:
-            return "Missing reference: The related record (e.g., Volunteer, Location, or Donor) does not exist.";
-        case 2292:
-            return "Cannot delete: This item is currently being used elsewhere (e.g., linked to an active meal service).";
-        case 904:
-            return "System error: A query attempted to access an invalid column.";
-        default:
-            return `Database Error: ${err.message}`;
-    }
+    }).catch(() => []);
 }
 
 async function executeDynamicProjection(tableName, requestedAttributes) {
-    if (!SCHEMA_WHITELIST[tableName]) throw new Error(`Invalid table provided: ${tableName}`);
-
-    const validAttributes = requestedAttributes.filter(attr => SCHEMA_WHITELIST[tableName].includes(attr));
-    if (validAttributes.length === 0) throw new Error("No valid attributes provided.");
-
-    const selectClause = validAttributes.join(', ');
-    const sql = `SELECT ${selectClause} FROM ${tableName}`;
-
     return await withOracleDB(async (connection) => {
+        const validAttributes = requestedAttributes.filter(attr => SCHEMA_WHITELIST[tableName].includes(attr));
+        if (validAttributes.length === 0) throw new Error("No valid attributes provided.");
+
+        const sql = `SELECT ${validAttributes.join(', ')} FROM ${tableName}`;
         const result = await connection.execute(sql, []);
         return result.rows;
-    });
+    }).catch(() => []);
 }
-
-async function executeQuery(sql, binds = [], options = { autoCommit: true }) {
-    return await withOracleDB(async (connection) => {
-        try {
-            const result = await connection.execute(sql, binds, options);
-
-            return {
-                success: true,
-                data: result
-            };
-        } catch (err) {
-
-            console.error(`[DB Error ${err.errorNum}]: ${err.message}`);
-
-            return {
-                success: false,
-                message: mapOracleError(err)
-            };
-        }
-    });
-};
 
 // Query 10: Division — volunteers who have worked every shift type
 async function fetchVolunteersAllShiftTypes() {
