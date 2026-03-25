@@ -1,5 +1,5 @@
-SET DEFINE OFF
-WHENEVER SQLERROR CONTINUE
+SET DEFINE OFF        -- treat & as literal (prevents sqlplus substitution variable prompts)
+WHENEVER SQLERROR CONTINUE  -- continue script execution on error (overrides server exit-on-error)
 -- DROP existing tables (so we can re-run file)
 BEGIN
   FOR t IN (SELECT table_name FROM user_tables) LOOP
