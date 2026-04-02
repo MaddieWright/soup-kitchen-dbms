@@ -70,7 +70,9 @@ const SCHEMA_WHITELIST = {
     'Volunteer': ['VolunteerID', 'FullName', 'Phone', 'DateJoined'],
     'StaffMember': ['VolunteerID', 'Role', 'Salary'],
     'Shift': ['ShiftID', 'ManagerID', 'StartDate', 'ShiftType', 'LocationAddress'],
-    'Works': ['ShiftID', 'VolunteerID', 'StartDate']
+    'Works': ['ShiftID', 'VolunteerID', 'StartDate'],
+    'Location': ['Address', 'Name', 'Type'],
+    'MealService': ['LocationAddress', 'ServiceDate', 'ServiceType', 'MealType', 'Servings']
 };
 
 
@@ -477,16 +479,17 @@ async function fetchShiftTypes() {
     }).catch(() => []);
 }
 
-// Join: Volunteer + Works + Shift filtered by ShiftType (user input)
+// Join: Volunteer + Works + Shift + Location filtered by ShiftType (user input)
 async function fetchVolunteersByShiftType(shiftType) {
     return await withOracleDB(async (connection) => {
         const result = await connection.execute(`
             SELECT v.VolunteerID, v.FullName, v.Phone,
                    s.ShiftID, TO_CHAR(s.StartDate, 'YYYY-MM-DD') AS StartDate,
-                   s.ShiftType, s.LocationAddress
+                   s.ShiftType, l.Name AS LocationName, l.Address AS LocationAddress
             FROM Volunteer v
             JOIN Works w ON v.VolunteerID = w.VolunteerID
             JOIN Shift s ON w.ShiftID = s.ShiftID AND w.StartDate = s.StartDate
+            JOIN Location l ON s.LocationAddress = l.Address
             WHERE UPPER(s.ShiftType) LIKE UPPER('%' || :shiftType || '%')
             ORDER BY v.FullName
         `, [shiftType]);
@@ -494,18 +497,18 @@ async function fetchVolunteersByShiftType(shiftType) {
     }).catch(() => []);
 }
 
-// Query 7: GROUP BY - salary stats per role
-async function fetchSalaryByRole() {
+// Query 7: GROUP BY - total donations grouped by donor (Donor + Donation)
+async function fetchDonationsByDonor() {
     return await withOracleDB(async (connection) => {
         const result = await connection.execute(`
-            SELECT s.Role,
-                   COUNT(*) AS StaffCount,
-                   ROUND(AVG(s.Salary), 2) AS AvgSalary,
-                   MIN(s.Salary) AS MinSalary,
-                   MAX(s.Salary) AS MaxSalary
-            FROM StaffMember s
-            GROUP BY s.Role
-            ORDER BY s.Role
+            SELECT dn.FullName,
+                   COUNT(d.ReceiptNum) AS DonationCount,
+                   SUM(d.Value) AS TotalValue,
+                   ROUND(AVG(d.Value), 2) AS AvgValue
+            FROM Donor dn
+            JOIN Donation d ON dn.DonorID = d.DonorID
+            GROUP BY dn.DonorID, dn.FullName
+            ORDER BY TotalValue DESC
         `);
         return result.rows;
     }).catch(() => []);
@@ -584,20 +587,20 @@ async function fetchVolunteersAllShiftTypes() {
     });
 }
 
-// Query 9: Nested Aggregation with GROUP BY - roles whose avg salary exceeds the overall avg salary
-async function fetchRolesAboveAvgSalary() {
+// Query 9: Nested Aggregation with GROUP BY - locations whose avg servings exceed the overall avg (MealService)
+async function fetchLocationsAboveAvgServings() {
     return await withOracleDB(async (connection) => {
         const result = await connection.execute(`
-            SELECT s.Role,
-                   COUNT(*) AS StaffCount,
-                   ROUND(AVG(s.Salary), 2) AS AvgSalary
-            FROM StaffMember s
-            GROUP BY s.Role
-            HAVING AVG(s.Salary) > (
-                SELECT AVG(Salary)
-                FROM StaffMember
+            SELECT ms.LocationAddress,
+                   COUNT(*) AS ServiceCount,
+                   ROUND(AVG(ms.Servings), 2) AS AvgServings
+            FROM MealService ms
+            GROUP BY ms.LocationAddress
+            HAVING AVG(ms.Servings) > (
+                SELECT AVG(Servings)
+                FROM MealService
             )
-            ORDER BY AVG(s.Salary) DESC
+            ORDER BY AVG(ms.Servings) DESC
         `);
         return result.rows;
     }).catch(() => []);
@@ -623,11 +626,11 @@ module.exports = {
     insertStaffMember,
     updateStaffMember,
     deleteStaffMember,
-    fetchSalaryByRole,
+    fetchDonationsByDonor,
     fetchRolesWithMinStaff,
     executeDynamicSelection,
     executeDynamicProjection,
     fetchVolunteersByShiftType,
-    fetchRolesAboveAvgSalary,
+    fetchLocationsAboveAvgServings,
     fetchVolunteersAllShiftTypes,
 };

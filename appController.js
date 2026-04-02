@@ -224,10 +224,10 @@ router.get('/join/volunteers-by-shift', async (req, res) => {
     }
 });
 
-// Query 7: GROUP BY - salary stats per role
-router.get('/analytics/salary-by-role', async (req, res) => {
+// Query 7: GROUP BY - total donations per donor (Donor + Donation)
+router.get('/analytics/donations-by-donor', async (req, res) => {
     try {
-        const rows = await appService.fetchSalaryByRole();
+        const rows = await appService.fetchDonationsByDonor();
         res.json({ success: true, data: rows });
     } catch (err) {
         res.status(500).json({ success: false, message: err.message });
@@ -245,10 +245,10 @@ router.get('/analytics/roles-min-staff', async (req, res) => {
     }
 });
 
-// Query 9: Nested Aggregation with GROUP BY - roles whose avg salary exceeds the overall avg
-router.get('/analytics/nested-above-avg-salary', async (_req, res) => {
+// Query 9: Nested Aggregation with GROUP BY - locations whose avg servings exceed the overall avg (MealService)
+router.get('/analytics/locations-above-avg-servings', async (_req, res) => {
     try {
-        const rows = await appService.fetchRolesAboveAvgSalary();
+        const rows = await appService.fetchLocationsAboveAvgServings();
         res.json({ success: true, data: rows });
     } catch (err) {
         res.status(500).json({ success: false, message: err.message });

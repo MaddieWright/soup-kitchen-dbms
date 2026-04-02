@@ -47,7 +47,9 @@ const TABLE_SCHEMA = {
     'Volunteer': ['VolunteerID', 'FullName', 'Phone', 'DateJoined'],
     'StaffMember': ['VolunteerID', 'Role', 'Salary'],
     'Shift': ['ShiftID', 'ManagerID', 'StartDate', 'ShiftType', 'LocationAddress'],
-    'Works': ['ShiftID', 'VolunteerID', 'StartDate']
+    'Works': ['ShiftID', 'VolunteerID', 'StartDate'],
+    'Location': ['Address', 'Name', 'Type'],
+    'MealService': ['LocationAddress', 'ServiceDate', 'ServiceType', 'MealType', 'Servings']
 };
 
 function App() {
@@ -219,7 +221,8 @@ function App() {
                     shiftID: row[3],
                     startDate: row[4],
                     shiftType: row[5],
-                    location: row[6],
+                    locationName: row[6],
+                    locationAddress: row[7],
                 }));
                 setJoinRan(true);
                 setBrowseQueryLabel(`Join - Volunteers for shift type: ${shiftTypeInput}`);
@@ -230,7 +233,8 @@ function App() {
                     { title: 'Shift ID', dataIndex: 'shiftID', key: 'shiftID' },
                     { title: 'Date', dataIndex: 'startDate', key: 'startDate' },
                     { title: 'Shift Type', dataIndex: 'shiftType', key: 'shiftType' },
-                    { title: 'Location', dataIndex: 'location', key: 'location' },
+                    { title: 'Location Name', dataIndex: 'locationName', key: 'locationName' },
+                    { title: 'Location Address', dataIndex: 'locationAddress', key: 'locationAddress' },
                 ]);
                 setQueryResultData(rows);
                 setQueryResultEmpty('No volunteers found for that shift type.');
@@ -527,28 +531,26 @@ const browseTab = (
         setSalaryByRoleError(null);
         setAnalyticsLastRan(null);
         try {
-            const res = await fetch('/api/analytics/salary-by-role');
+            const res = await fetch('/api/analytics/donations-by-donor');
             const data = await res.json();
             if (data.success) {
                 setAnalyticsLastRan('groupby');
                 setAnalyticsResult({
-                    label: 'Group By - Salary Stats by Role',
+                    label: 'Group By - Donations per Donor',
                     columns: [
-                        { title: 'Role', dataIndex: 'role', key: 'role' },
-                        { title: '# Staff', dataIndex: 'staffCount', key: 'staffCount' },
-                        { title: 'Avg Salary', dataIndex: 'avgSalary', key: 'avgSalary' },
-                        { title: 'Min', dataIndex: 'minSalary', key: 'minSalary' },
-                        { title: 'Max', dataIndex: 'maxSalary', key: 'maxSalary' },
+                        { title: 'Donor Name', dataIndex: 'donorName', key: 'donorName' },
+                        { title: '# Donations', dataIndex: 'donationCount', key: 'donationCount' },
+                        { title: 'Total Value ($)', dataIndex: 'totalValue', key: 'totalValue' },
+                        { title: 'Avg Value ($)', dataIndex: 'avgValue', key: 'avgValue' },
                     ],
                     rows: (data.data || []).map((row, i) => ({
                         key: i,
-                        role: row[0],
-                        staffCount: row[1],
-                        avgSalary: row[2] != null ? row[2] : '-',
-                        minSalary: row[3] != null ? row[3] : '-',
-                        maxSalary: row[4] != null ? row[4] : '-',
+                        donorName: row[0],
+                        donationCount: row[1],
+                        totalValue: row[2] != null ? row[2] : '-',
+                        avgValue: row[3] != null ? row[3] : '-',
                     })),
-                    emptyMessage: 'No staff members found.',
+                    emptyMessage: 'No donations found.',
                     scroll: { x: true },
                 });
             } else {
@@ -607,24 +609,24 @@ const browseTab = (
         setNestedAboveAvgError(null);
         setAnalyticsLastRan(null);
         try {
-            const res = await fetch('/api/analytics/nested-above-avg-salary');
+            const res = await fetch('/api/analytics/locations-above-avg-servings');
             const data = await res.json();
             if (data.success) {
                 setAnalyticsLastRan('nested');
                 setAnalyticsResult({
-                    label: 'Nested Aggregation - Roles Above Overall Avg Salary',
+                    label: 'Nested Aggregation - Locations Above Overall Avg Servings',
                     columns: [
-                        { title: 'Role', dataIndex: 'role', key: 'role' },
-                        { title: '# Staff', dataIndex: 'staffCount', key: 'staffCount' },
-                        { title: 'Avg Salary', dataIndex: 'avgSalary', key: 'avgSalary' },
+                        { title: 'Location Address', dataIndex: 'locationAddress', key: 'locationAddress' },
+                        { title: '# Services', dataIndex: 'serviceCount', key: 'serviceCount' },
+                        { title: 'Avg Servings', dataIndex: 'avgServings', key: 'avgServings' },
                     ],
                     rows: (data.data || []).map((row, i) => ({
                         key: i,
-                        role: row[0],
-                        staffCount: row[1],
-                        avgSalary: row[2] != null ? row[2] : '-',
+                        locationAddress: row[0],
+                        serviceCount: row[1],
+                        avgServings: row[2] != null ? row[2] : '-',
                     })),
-                    emptyMessage: 'No roles above the average salary.',
+                    emptyMessage: 'No locations above the average servings.',
                 });
             } else {
                 setNestedAboveAvgError(data.message || 'Query failed.');
@@ -688,7 +690,7 @@ const browseTab = (
                         >
                             <div style={{ flex: 1 }}>
                                 <Text type="secondary" style={{ display: 'block', fontSize: 12, marginBottom: 8 }}>
-                                    Salary stats (avg, min, max) for each staff role.
+                                    Total and average donation value per donor.
                                 </Text>
                             </div>
                             <div style={{ minHeight: 40, marginBottom: 8 }}>
@@ -740,7 +742,7 @@ const browseTab = (
                         >
                             <div style={{ flex: 1 }}>
                                 <Text type="secondary" style={{ display: 'block', fontSize: 12, marginBottom: 8 }}>
-                                    Roles whose avg salary exceeds the overall avg across all staff.
+                                    Locations whose avg meal servings exceed the overall avg across all services.
                                 </Text>
                             </div>
                             <div style={{ minHeight: 40, marginBottom: 8 }}>
