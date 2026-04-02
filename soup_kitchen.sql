@@ -340,10 +340,7 @@ INSERT INTO Volunteer VALUES ('v011', 'Isabella Martinez','780-555-0111', DATE '
 INSERT INTO Volunteer VALUES ('v012', 'Owen Wright',      '780-555-0112', DATE '2024-09-01');
 INSERT INTO Volunteer VALUES ('v013', 'Ava Thompson',     '780-555-0113', DATE '2024-09-15');
 
--- Additional StaffMembers - 2-3 per role so GROUP BY / HAVING produce non-trivial groups
--- Role salary design:
---   Manager avg ~57667, Coordinator avg ~46000, Cook avg ~38167, Server avg ~36167, Inventory avg ~40500
---   Overall avg ~43769 - Manager and Coordinator are above avg (Query 9 returns exactly 2 groups)
+-- Additional StaffMembers - 2-3 per role so GROUP BY produces non-trivial groups
 INSERT INTO StaffMember VALUES ('v006', 'Manager',     60000);
 INSERT INTO StaffMember VALUES ('v007', 'Manager',     58000);
 INSERT INTO StaffMember VALUES ('v008', 'Cook',        37000);
@@ -386,20 +383,20 @@ INSERT INTO Works (VolunteerID, ShiftID, StartDate) VALUES ('v012', 4, DATE '202
 INSERT INTO Works (VolunteerID, ShiftID, StartDate) VALUES ('v013', 3, DATE '2026-03-02');
 INSERT INTO Works (VolunteerID, ShiftID, StartDate) VALUES ('v013', 9, DATE '2026-03-10');
 
--- Additional MealServices
+-- Additional MealServices - spread across locations for non-trivial GROUP BY / HAVING (Query 9: locations above avg servings)
 INSERT INTO MealService VALUES ('101 Hope St',    DATE '2026-03-08', TIMESTAMP '2026-03-08 09:00:00', 'Prep',    'Breakfast', 45);
 INSERT INTO MealService VALUES ('202 Care Ave',   DATE '2026-03-09', TIMESTAMP '2026-03-09 12:00:00', 'Dine-in', 'Lunch',     90);
 INSERT INTO MealService VALUES ('505 Peace Ln',   DATE '2026-03-09', TIMESTAMP '2026-03-09 18:00:00', 'Dine-in', 'Dinner',    65);
 INSERT INTO MealService VALUES ('303 Unity Rd',   DATE '2026-03-10', TIMESTAMP '2026-03-10 11:30:00', 'Mobile',  'Lunch',     40);
 
--- Additional Donors
+-- Additional Donors - extra donors for non-trivial GROUP BY on Donor + Donation (Query 7: donations grouped by donor)
 INSERT INTO Donor VALUES (2006, 'Metro Supermarket',  '780-555-0306', DATE '2001-03-20');
 INSERT INTO Donor VALUES (2007, 'City Bakehouse',     '780-555-0307', DATE '1995-07-04');
 INSERT INTO Donor VALUES (2008, 'Green Valley Farm',  '780-555-0308', DATE '1988-11-11');
 INSERT INTO Donor VALUES (2009, 'Sunshine Deli',      '780-555-0309', DATE '2003-02-14');
 INSERT INTO Donor VALUES (2010, 'Northern Foods Co.', '780-555-0310', DATE '1970-09-09');
 
--- Additional Donations (including repeat donors for richer data)
+-- Additional Donations - repeat donors included so Query 7 shows varied donation counts and totals per donor
 INSERT INTO Donation VALUES ('R-10006', 'Food', DATE '2026-03-05',  400.00, 2006, '101 Hope St');
 INSERT INTO Donation VALUES ('R-10007', 'Cash', DATE '2026-03-06',  750.00, 2007, '202 Care Ave');
 INSERT INTO Donation VALUES ('R-10008', 'Food', DATE '2026-03-07',  280.00, 2008, '404 Supply Blvd');
